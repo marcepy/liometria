@@ -4,11 +4,14 @@
   "description": "Calculador de LIO para oftalmólogos de Paraguay",
   "scripts": {
     "build": "node build.js",
-    "test": "node --test tests/formulas.test.js tests/asistente.test.mjs"
+    "test": "node --test tests/formulas.test.js tests/asistente.test.mjs tests/refraccion.test.mjs"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@vercel/schedules": "^0.0.4",
     "zod": "^4.6.7"
   }
 }

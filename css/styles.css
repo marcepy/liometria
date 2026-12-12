@@ -297,6 +297,7 @@
 .asst-sum-eye ul { margin: 2px 0 0 16px; color: #633806; font-size: 11px; }
 .asst-sum-note { font-size: 11px; color: var(--text2); margin-top: 4px; }
 .asst-sum-ext { font-size: 11px; margin-top: 4px; }
+.asst-sum-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; }
 .asst-privacy { font-size: 9.5px; color: var(--text3); padding: 4px 12px; border-top: .5px solid var(--border); line-height: 1.35; }
 .asst-attach { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px; }
 .asst-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; background: var(--bg2, #f3f3f1); border-radius: 12px; padding: 2px 8px; margin-top: 4px; }

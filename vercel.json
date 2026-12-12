@@ -1,4 +1,16 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node build.js",
-  "outputDirectory": "."
+  "outputDirectory": "dist",
+  "functions": {
+    "api/keepalive.mjs": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "supabase-keepalive": {
+      "schedule": "17 12 */2 * *",
+      "function": "api/keepalive"
+    }
+  }
 }

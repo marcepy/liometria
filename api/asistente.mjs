@@ -8,14 +8,12 @@
 // Variables de entorno (Vercel → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY            clave de la API de Anthropic
 //   SUPABASE_URL / SUPABASE_KEY  ya usadas por build.js: validan la sesión del médico
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { MODEL, IMAGE_TYPES, handleAI, parsedOrError } from "./_lib.mjs";
 
-const MODEL = "claude-opus-5-5";
 const MAX_HISTORY = 20;
 const MAX_IMAGES = 4;
-const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const n = () => z.number().nullable();
 const EyeData = z.object({
@@ -61,19 +59,6 @@ Conocimiento sobre las fórmulas de LIOmetría (usalo para explicar limitaciones
 - Queratotomía radiada: Double-K Holladay 1; hipermetropización progresiva y fluctuación diurna; objetivo −0.75 a −1.0 D.
 - Tórico: cálculo vectorial con astigmatismo posterior estimado; confirmar en una calculadora tórica oficial.
 - Kane, Barrett (Universal II, True-K, Toric), EVO, PEARL-DGS y Holladay 2 son algoritmos propietarios: la app no los reproduce y abre su calculadora oficial.`;
-
-/** Valida el token de sesión de Supabase del médico. Devuelve true si es válido. */
-async function verifySession(token, env = process.env) {
-  if (!token || !env.SUPABASE_URL || !env.SUPABASE_KEY) return false;
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${token}` },
-  });
-  return r.ok;
-}
-
-function json(status, body) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
 
 /** Arma los mensajes para Claude a partir del cuerpo recibido del navegador. */
 export function buildMessages(body) {
@@ -124,31 +109,8 @@ export async function runTurn(client, body) {
     system: SYSTEM_PROMPT,
     messages: buildMessages(body),
   });
-  if (message.stop_reason === "refusal") {
-    return { error: "El modelo no pudo procesar este pedido. Ingresá los datos manualmente." };
-  }
-  if (message.stop_reason === "max_tokens" || !message.parsed_output) {
-    return { error: "La respuesta del asistente llegó incompleta. Probá de nuevo con menos imágenes." };
-  }
-  return { turno: message.parsed_output };
+  return parsedOrError(message, "La respuesta del asistente llegó incompleta. Probá de nuevo con menos imágenes.") ||
+    { turno: message.parsed_output };
 }
 
-export async function POST(request) {
-  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!(await verifySession(token))) return json(401, { error: "Sesión no válida. Volvé a ingresar." });
-  if (!process.env.ANTHROPIC_API_KEY) return json(500, { error: "Falta configurar ANTHROPIC_API_KEY en Vercel." });
-
-  let body;
-  try { body = await request.json(); } catch { return json(400, { error: "Pedido inválido." }); }
-
-  try {
-    const result = await runTurn(new Anthropic(), body);
-    return json(result.error ? 502 : 200, result);
-  } catch (err) {
-    if (err instanceof Anthropic.RateLimitError) return json(429, { error: "Demasiadas consultas seguidas. Esperá unos segundos." });
-    if (err instanceof Anthropic.BadRequestError) return json(400, { error: `Pedido rechazado por la API: ${err.message}` });
-    if (err instanceof Anthropic.AuthenticationError) return json(500, { error: "La clave ANTHROPIC_API_KEY no es válida." });
-    if (err instanceof Anthropic.APIError) return json(502, { error: `Error de la API (${err.status}).` });
-    throw err;
-  }
-}
+export const POST = (request) => handleAI(request, runTurn);

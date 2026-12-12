@@ -254,70 +254,53 @@ async function savePostop() {
   renderHistory();
 }
 
-/* ── OCR con IA (Claude Vision) ── */
+/* ── Lectura de la foto del autorrefractómetro (vía /api/refraccion) ── */
 async function handlePhotoUpload(event) {
   const file = event.target.files[0];
+  event.target.value = '';
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const base64 = e.target.result.split(',')[1];
-    const img = document.getElementById('photoImg');
-    img.src = e.target.result;
-    document.getElementById('photoPreview').style.display = 'block';
-    const status = document.getElementById('ocrStatus');
-    status.innerHTML = '<div class="spinner"></div> Analizando imagen con IA...';
+  const status = document.getElementById('ocrStatus');
+  const msg = (color, html) => { status.innerHTML = `<span style="color:${color}">${html}</span>`; };
 
-    try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 400,
-          messages: [{
-            role: 'user',
-            content: [
-              { type: 'image', source: { type: 'base64', media_type: file.type || 'image/jpeg', data: base64 } },
-              { type: 'text', text: `Esta imagen es de un autorrefractómetro o refractómetro computarizado. Extraé los datos de refracción que aparecen.
-Respondé SOLO con un JSON válido, sin texto adicional, sin backticks, con esta estructura exacta:
-{"OD":{"sph":null,"cyl":null,"axis":null},"OI":{"sph":null,"cyl":null,"axis":null}}
-Usá null si el dato no está visible. Los valores de sph y cyl son en dioptrías (número decimal), axis en grados (entero 1-180).
-Si aparece solo un ojo, ponés null en el otro. Respetá el signo (positivo o negativo) tal como aparece en la imagen.` }
-            ]
-          }]
-        })
-      });
-      const data = await resp.json();
-      const raw = data.content?.[0]?.text || '';
-      let parsed;
-      try { parsed = JSON.parse(raw.replace(/```json|```/g,'')); } catch { parsed = null; }
+  let img;
+  try { img = await asstResizeImage(file); }
+  catch { msg('#993C1D', 'No se pudo abrir la imagen. Ingresá los datos manualmente.'); return; }
+  document.getElementById('photoImg').src = img.preview;
+  document.getElementById('photoPreview').style.display = 'block';
+  status.innerHTML = '<div class="spinner"></div> Analizando imagen con IA...';
 
-      if (!parsed) { status.innerHTML = '<span style="color:#993C1D">No se pudo leer la imagen. Ingresá los datos manualmente.</span>'; return; }
+  let out;
+  try {
+    const { data: { session } } = await supa.auth.getSession();
+    const resp = await fetch('/api/refraccion', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+      body: JSON.stringify({ file: { media_type: img.media_type, data: img.data } }),
+    });
+    out = await resp.json().catch(() => ({ error: `Error ${resp.status}` }));
+  } catch {
+    msg('#993C1D', 'Error de conexión con IA. Ingresá los datos manualmente.'); return;
+  }
+  if (out.error || !out.refraccion) { msg('#993C1D', `${escapeHTML(out.error || 'No se pudo leer la imagen')}. Ingresá los datos manualmente.`); return; }
 
-      // Llenar campos con los datos extraídos
-      let filled = 0;
-      ['OD','OI'].forEach(eye => {
-        const src = eye === 'OD' ? parsed.OD : parsed.OI;
-        if (!src) return;
-        const h = _histCache.find(x => x.id === _postopCalcId);
-        const hasEye = eye === 'OD' ? h?.datos_od?.AL : h?.datos_oi?.AL;
-        if (!hasEye) return;
-        const sv = (id, v) => { if (v != null && !isNaN(v)) { document.getElementById(id).value = v; filled++; } };
-        sv(`po_${eye}_sph`,  src.sph);
-        sv(`po_${eye}_cyl`,  src.cyl);
-        sv(`po_${eye}_axis`, src.axis);
-      });
-
-      if (filled > 0) {
-        status.innerHTML = `<span style="color:#27500A"><i class="ti ti-check" style="font-size:12px"></i> ${filled} campos completados. Verificá los valores antes de guardar.</span>`;
-        refreshPostopErrPreview();
-      } else {
-        status.innerHTML = '<span style="color:#633806">IA no encontró datos legibles. Ingresá manualmente.</span>';
-      }
-    } catch (err) {
-      status.innerHTML = '<span style="color:#993C1D">Error de conexión con IA. Ingresá los datos manualmente.</span>';
-    }
-  };
-  reader.readAsDataURL(file);
+  const h = _histCache.find(x => x.id === _postopCalcId);
+  let filled = 0;
+  ['OD', 'OI'].forEach(eye => {
+    const src = out.refraccion[eye];
+    const hasEye = eye === 'OD' ? h?.datos_od?.AL : h?.datos_oi?.AL;
+    if (!src || !hasEye) return;
+    const sv = (id, v) => { if (v != null && !isNaN(v)) { document.getElementById(id).value = v; filled++; } };
+    sv(`po_${eye}_sph`, src.sph);
+    sv(`po_${eye}_cyl`, src.cyl);
+    sv(`po_${eye}_axis`, src.axis);
+  });
+  const dudas = (out.refraccion.dudas || []).map(escapeHTML).join('; ');
+  if (filled > 0) {
+    msg('#27500A', `<i class="ti ti-check" style="font-size:12px"></i> ${filled} campos completados. Verificá los valores antes de guardar.` +
+      (dudas ? `<br><span style="color:#633806">Verificar: ${dudas}</span>` : ''));
+    refreshPostopErrPreview();
+  } else {
+    msg('#633806', `IA no encontró datos legibles${dudas ? ` (${dudas})` : ''}. Ingresá manualmente.`);
+  }
 }
 

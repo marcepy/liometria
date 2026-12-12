@@ -141,7 +141,7 @@ function summaryHTML(s) {
   const eyeBlocks = s.lines.map(l => `
     <div class="asst-sum-eye"><strong>${l.eye}</strong> — ${l.res.length ? escapeHTML(l.res.join(' · ')) : 'sin fórmulas calculables'}
       ${l.lim.length ? `<ul>${l.lim.map(x => `<li>${escapeHTML(x)}</li>`).join('')}</ul>` : ''}</div>`).join('');
-  const ext = s.ext.length ? `<div class="asst-sum-ext">Verificar en calculadora oficial: ${s.ext.map(k => externalLinkHTML(k, true)).join(' · ')}</div>` : '';
+  const ext = s.ext.length ? `<div class="asst-sum-ext">Verificar en calculadora oficial:<div class="asst-sum-links">${s.ext.map(k => externalLinkHTML(k, true)).join('')}</div></div>` : '';
   return `<div class="asst-sum"><div class="asst-sum-title"><i class="ti ti-calculator"></i> Calculado por LIOmetría (fórmulas publicadas)</div>
     ${eyeBlocks}<div class="asst-sum-note">${escapeHTML(s.note)}</div>${ext}</div>`;
 }
