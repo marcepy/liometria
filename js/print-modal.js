@@ -1,5 +1,5 @@
 const PRINT_CFG_DEFAULT = {
-  formulas:  ['Kane','Barrett','SRKT','HofferQ','Holladay1','Haigis','EVO','PearlDGS'],
+  formulas:  ['SRKT','HofferQ','Holladay1','Haigis'],
   lenteBrand: '', lenteModel: '',
   range:      1.5,
   secBio:     true,  secSpec:     false,
@@ -11,16 +11,13 @@ const PRINT_CFG_DEFAULT = {
 let _pmStep = 1;
 let _pmCfg  = { ...PRINT_CFG_DEFAULT };
 
+// Fórmulas estándar calculadas por LIOmetría (las propietarias se listan en el
+// reporte como enlaces a su calculadora oficial).
 const FORMULA_ALL = [
-  { k:'Kane',      label:'Kane 2020', kane:true  },
-  { k:'Barrett',   label:'Barrett II'            },
-  { k:'SRKT',      label:'SRK/T'                 },
-  { k:'HofferQ',   label:'Hoffer Q'              },
-  { k:'Holladay1', label:'Holladay 1'            },
-  { k:'Holladay2', label:'Holladay 2'            },
-  { k:'Haigis',    label:'Haigis'                },
-  { k:'EVO',       label:'EVO 2.0'               },
-  { k:'PearlDGS',  label:'PEARL-DGS'             },
+  { k:'SRKT',      label:'SRK/T'      },
+  { k:'HofferQ',   label:'Hoffer Q'   },
+  { k:'Holladay1', label:'Holladay 1' },
+  { k:'Haigis',    label:'Haigis'     },
 ];
 
 /* ── Abrir / cerrar ── */
@@ -29,6 +26,10 @@ function openPrintModal() {
   // Cargar config guardada del user o default
   const saved = user?.report_config;
   _pmCfg = saved ? { ...PRINT_CFG_DEFAULT, ...saved } : { ...PRINT_CFG_DEFAULT };
+  // Configs guardadas antes de v2.3 pueden incluir fórmulas propietarias ya no calculadas
+  const valid = new Set(FORMULA_ALL.map(f => f.k));
+  _pmCfg.formulas = (_pmCfg.formulas || []).filter(k => valid.has(k));
+  if (!_pmCfg.formulas.length) _pmCfg.formulas = [...PRINT_CFG_DEFAULT.formulas];
   _pmStep = 1;
   pmRenderStep1();
   pmRenderStep2();

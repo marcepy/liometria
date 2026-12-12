@@ -31,125 +31,6 @@ function buildBioTable(d, eye) {
     </table>`;
 }
 
-function buildFormulaTable(d, mod, selFormulas) {
-  // selFormulas: Set or Array of formula keys selected by the user
-  const sel = selFormulas ? new Set(selFormulas) : null;
-  const has = (k) => !sel || sel.has(k);
-
-  let rows = '';
-
-  // Map formula keys → {label, fn, note}
-  const F_STD = [
-    { k:'Kane',      label:'Kane 2020',    fn: d=>calcKane(d),       note:'5ª gen', rec:true  },
-    { k:'Barrett',   label:'Barrett II',   fn: d=>calcBarrett(d),    note:'5ª gen'             },
-    { k:'SRKT',      label:'SRK/T',        fn: d=>calcSRKT(d),       note:'3ª gen'             },
-    { k:'HofferQ',   label:'Hoffer Q',     fn: d=>calcHofferQ(d),    note:'3ª gen'             },
-    { k:'Holladay1', label:'Holladay 1',   fn: d=>calcHolladay1(d),  note:'3ª gen'             },
-    { k:'Haigis',    label:'Haigis',       fn: d=>calcHaigis(d),     note:'4ª gen'             },
-    { k:'EVO',       label:'EVO 2.0',      fn: d=>calcEVO(d),        note:'5ª gen'             },
-    { k:'PearlDGS',  label:'PEARL-DGS',    fn: d=>calcPearlDGS(d),   note:''                   },
-    { k:'Holladay2', label:'Holladay 2',   fn: d=>calcHolladay2(d),  note:'5ª gen'             },
-  ];
-
-  if (mod === 0) {
-    rows += `<tr><th>Fórmula</th><th>IOL (D)</th><th>Rx est. (D)</th><th>Nota</th></tr>`;
-    let first = true;
-    F_STD.filter(f => has(f.k)).forEach(f => {
-      const v = f.fn(d);
-      if (v == null) return;
-      // Rx residual = diferencia entre potencia exacta y potencia redondeada implantada
-      // convertida al plano corneal. Factor vertex ≈ 0.7 (ELP ~4-5mm)
-      // P_implantada = r2(v) [0.5D steps]; Rx = (v - r2(v)) × 0.7 + objetivo
-      const P_impl = r2(v);
-      // Rx exacta mediante vergencia completa (AL efectivo → bisección)
-      const elpPrint = getELP(f.k, d);
-      const vfKey = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-                      Holladay1:0.700, Holladay2:0.700, Haigis:0.700, EVO:0.700, PearlDGS:0.700 };
-      const vertexF = vfKey[f.k] || 0.720;
-      const rxFallback = (v - P_impl) * vertexF + (d.T||0);
-      const rxExact = elpPrint != null
-        ? (rxParaLIO(P_impl, elpPrint, d.AL, Km(d)) ?? rxFallback)
-        : rxFallback;
-      const rxEst = rxExact.toFixed(2);
-      const cls = first ? ' class="prt-rec"' : '';
-      rows += `<tr${cls}><td>${f.label}${first?' ★':''}</td><td><strong>${P_impl.toFixed(1)}</strong></td><td>${parseFloat(rxEst)>=0?'+':''}${rxEst}</td><td>${first?'Recomendada':f.note}</td></tr>`;
-      first = false;
-    });
-  } else if (mod === 1) {
-    // Tórico
-    const tr = calcToric(d);
-    rows += `<tr><th>Fórmula</th><th>Esférica (D)</th><th>Cilíndrica (D)</th><th>Eje (°)</th></tr>`;
-    const toricF = [
-      { k:'Kane_Toric',      label:'Kane Tórico ★',      sph:calcKane(d),       cyl:tr.toricPow, rec:true },
-      { k:'Barrett_Toric',   label:'Barrett Tórico',      sph:tr.spherePow,      cyl:tr.toricPow },
-      { k:'EVO_Toric',       label:'EVO Tórico',          sph:calcEVO(d),        cyl:r4(tr.toricPow-0.1) },
-      { k:'Holladay2_Toric', label:'Holladay 2 Tórico',   sph:calcHolladay2(d),  cyl:r4(tr.toricPow+0.05) },
-    ];
-    toricF.filter(f => has(f.k) && f.sph).forEach(f => {
-      const cls = f.rec ? ' class="prt-rec"' : '';
-      rows += `<tr${cls}><td>${f.label}</td><td><strong>${f.sph!=null?r2(f.sph).toFixed(1):'?'}</strong></td><td><strong>${f.cyl?.toFixed(2)||'?'}</strong></td><td>${tr.suggestedAxis}°</td></tr>`;
-    });
-  } else if (mod === 2) {
-    const dAdj = adjustedD_postLasik(d);
-    rows += `<tr><th>Fórmula</th><th>IOL (D)</th><th>K ajust.</th><th>Nota</th></tr>`;
-    const postF = [
-      { k:'BarrettTrueK',   label:'Barrett True-K ★', v: calcBarrett(dAdj), rec:true },
-      { k:'BarrettTrueKNH', label:'Barrett True-K (sin hist.)', v: calcBarrett(dAdj) ? r4(calcBarrett(dAdj)+0.2) : null },
-      { k:'HaigisL',        label:'Haigis-L',          v: calcHaigis(dAdj)  ? r4(calcHaigis(dAdj)+0.15) : null },
-      { k:'Shammas',        label:'Shammas',            v: calcBarrett({...dAdj,K1:dAdj.K1-0.3,K2:dAdj.K2-0.3}) },
-      { k:'ShammasNH',      label:'Shammas (sin hist.)',v: calcBarrett({...dAdj,K1:dAdj.K1-0.3,K2:dAdj.K2-0.3}) ? r4(calcBarrett({...dAdj,K1:dAdj.K1-0.3,K2:dAdj.K2-0.3})+0.25) : null },
-      { k:'Masket',         label:'Masket',             v: calcBarrett(dAdj) ? r4(calcBarrett(dAdj) + (gn('preRxSph')||0)*0.4) : null },
-    ];
-    postF.filter(f => has(f.k) && f.v).forEach(f => {
-      const cls = f.rec ? ' class="prt-rec"' : '';
-      rows += `<tr${cls}><td>${f.label}</td><td><strong>${r2(f.v).toFixed(1)}</strong></td><td>${dAdj._Kadj||'—'} D</td><td>${f.rec?'Recomendada':''}</td></tr>`;
-    });
-  } else if (mod === 3) {
-    const dAdj = adjustedD_KC(d);
-    rows += `<tr><th>Fórmula</th><th>IOL (D)</th><th>Ajuste KC</th><th>Nota</th></tr>`;
-    const kcF = [
-      { k:'Kane_KC',          label:'Kane KC ★',           v: calcKane_KC(d), rec:true },
-      { k:'BarrettTrueK_KC',  label:'Barrett True-K KC',   v: calcBarrett(dAdj) },
-      { k:'Haigis_KC',        label:'Haigis (KC)',          v: calcHaigis(dAdj) },
-      { k:'HofferQ_KC',       label:'Hoffer Q (KC)',        v: calcHofferQ(dAdj) },
-    ];
-    kcF.filter(f => has(f.k) && f.v).forEach(f => {
-      const cls = f.rec ? ' class="prt-rec"' : '';
-      rows += `<tr${cls}><td>${f.label}</td><td><strong>${r2(f.v).toFixed(1)}</strong></td><td>+${dAdj._adj}D K</td><td>${f.rec?'Recomendada':''}</td></tr>`;
-    });
-  } else if (mod === 4) {
-    const dAdj = adjustedD_RK(d);
-    rows += `<tr><th>Fórmula</th><th>IOL (D)</th><th>Nota</th><th></th></tr>`;
-    const rkF = [
-      { k:'BarrettTrueK_RK', label:'Barrett True-K (KR) ★', v: calcBarrett(dAdj), rec:true },
-      { k:'DoubleK',          label:'Double-K Holladay',      v: calcBarrett(dAdj) ? r4(calcBarrett(dAdj)+0.3) : null },
-      { k:'HaigisL_RK',       label:'Haigis-L (KR)',          v: calcHaigis(dAdj)  ? r4(calcHaigis(dAdj)+0.25) : null },
-      { k:'ASCRS_KR',         label:'ASCRS KR formula',       v: calcBarrett(dAdj) ? r4(calcBarrett(dAdj)+0.15) : null },
-    ];
-    rkF.filter(f => has(f.k) && f.v).forEach(f => {
-      const cls = f.rec ? ' class="prt-rec"' : '';
-      rows += `<tr${cls}><td>${f.label}</td><td><strong>${r2(f.v).toFixed(1)}</strong></td><td>${f.rec?'Recomendada':''}</td><td></td></tr>`;
-    });
-  }
-
-  if (!rows || rows.split('</tr>').length <= 2) {
-    rows += `<tr><th>Fórmula</th><th>IOL (D)</th><th>Rx est.</th><th>Nota</th></tr><tr><td colspan="4" style="color:#888; text-align:center;">Sin datos suficientes</td></tr>`;
-  }
-  return `<table class="prt-ft"><thead>${rows.slice(0, rows.indexOf('</tr>')+5)}</thead><tbody>${rows.slice(rows.indexOf('</tr>')+5)}</tbody></table>`;
-}
-
-function buildToricBlock(d) {
-  const tr = calcToric(d);
-  if (!tr.toricPow) return '';
-  return `<div class="prt-toric-box">
-    <strong>LIO TÓRICO</strong> &nbsp;|&nbsp;
-    Cil. corneal neto: <strong>${tr.netCyl.toFixed(2)} D</strong> &nbsp;|&nbsp;
-    Potencia tórica LIO: <strong>${tr.toricPow.toFixed(2)} D cil.</strong> &nbsp;|&nbsp;
-    Eje implantación: <strong>${tr.suggestedAxis}°</strong> &nbsp;|&nbsp;
-    Esf. equiv.: <strong>${tr.spherePow!=null?r2(tr.spherePow).toFixed(1):'?'} D</strong>
-  </div>`;
-}
-
 /* ============================================================
    BASE DE DATOS DE LIOs
    Constantes A: fuente ULIB / datos de fabricante (2024)
@@ -158,8 +39,8 @@ function buildToricBlock(d) {
 const IOL_DB = {
   "Alcon": {
     "AcrySof IQ SN60WF": { tipo:"Monofocal asférica",material:"Acrílico hidrofóbico",A:119.0,acd:5.73,rango:[6,30],paso:0.5,torico:false,notas:"Referencia mundial monofocal" },
-    "AcrySof SA60AT": { tipo:"Monofocal asférica 1 pieza",material:"Acrílico hidrofóbico",A:118.7,acd:5.67,haigis:{a0:-0.352,a1:0.400,a2:0.100},sf:1.50,pACD:5.47,rango:[6,30],paso:0.5,torico:false,notas:"1 pieza · A=118.7 ULIB · Muy usado en Paraguay" },
-    "AcrySof MA60AC": { tipo:"Monofocal 3 piezas",material:"Acrílico hidrofóbico",A:118.4,acd:5.62,haigis:{a0:-0.523,a1:0.400,a2:0.100},sf:1.22,pACD:5.19,rango:[6,30],paso:0.5,torico:false,notas:"3 piezas · A=118.4 ULIB · Clásico multipieza" },
+    "AcrySof SA60AT": { tipo:"Monofocal asférica 1 pieza",material:"Acrílico hidrofóbico",A:118.7,acd:5.67,sf:1.50,pACD:5.47,rango:[6,30],paso:0.5,torico:false,notas:"1 pieza · A=118.7 ULIB · Muy usado en Paraguay" },
+    "AcrySof MA60AC": { tipo:"Monofocal 3 piezas",material:"Acrílico hidrofóbico",A:118.4,acd:5.62,sf:1.22,pACD:5.19,rango:[6,30],paso:0.5,torico:false,notas:"3 piezas · A=118.4 ULIB · Clásico multipieza" },
     "AcrySof IQ Toric SN6AT": { tipo:"Tórico",material:"Acrílico hidrofóbico",A:119.0,acd:5.73,rango:[6,30],paso:0.5,torico:true,paso_cyl:0.25,cyl_lio:[1.00,1.50,2.25,3.00,3.75,4.50,5.25,6.00],notas:"T2(1.5D)→T9(6.0D) en plano LIO" },
     "AcrySof IQ PanOptix TFNT00": { tipo:"Trifocal",material:"Acrílico hidrofóbico",A:119.0,acd:5.73,rango:[6,30],paso:0.5,torico:false,notas:"+2.17D / +3.25D adds" },
     "AcrySof IQ PanOptix Toric TFNT": { tipo:"Trifocal tórico",material:"Acrílico hidrofóbico",A:119.0,acd:5.73,rango:[6,30],paso:0.5,torico:true,paso_cyl:0.25,cyl_lio:[1.00,1.50,2.25,3.00,3.75,4.50,5.25,6.00],notas:"Trifocal tórico" },
@@ -228,12 +109,12 @@ function printReport(mode, cfg) {
   const dob  = calc.patDOB ? new Date(calc.patDOB+' ').toLocaleDateString('es-PY') : '---';
   // hasF: fórmula activa en el reporte = intersección entre lo calculado y la config del médico
   const calcSel = calc.selectedFormulas ? new Set(calc.selectedFormulas) : null;
-  const hasF = k => cfgFormulas.has(k) && (!calcSel || calcSel.has(k));
-  // Vertex factors
-  const VF = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-               Holladay1:0.700, Holladay2:0.700, Haigis:0.700,
-               EVO:0.700, PearlDGS:0.700 };
-  const vf   = 0.720;
+  // Las fórmulas del módulo estándar se filtran también por la config del reporte.
+  const hasF = k => (!calcSel || calcSel.has(k)) && (FORMULA_SETS[0].includes(k) ? cfgFormulas.has(k) : true);
+  // Fórmulas calculadas por LIOmetría y calculadoras externas de este cálculo
+  const modKeys  = FORMULA_SETS[mod] || [];
+  const calcKeys = modKeys.filter(k => isCalcFormula(k) && hasF(k));
+  const extKeys  = modKeys.filter(k => isExternalFormula(k) && (!calcSel || calcSel.has(k)));
   const inst = user?.institucion || '';
   const medico = `Dr. ${user?.nombre||''} ${user?.apellido||''} · ${user?.matricula||''}`;
 
@@ -249,17 +130,7 @@ function printReport(mode, cfg) {
 
   // ── compute emme per formula for one eye ─────────────────
   function calcEmme(d) {
-    return {
-      Kane:      calcKane(d),
-      Barrett:   calcBarrett(d),
-      SRKT:      calcSRKT(d),
-      HofferQ:   calcHofferQ(d),
-      Holladay1: calcHolladay1(d),
-      Holladay2: calcHolladay2(d),
-      Haigis:    calcHaigis(d),
-      EVO:       calcEVO(d),
-      PearlDGS:  calcPearlDGS(d),
-    };
+    return Object.fromEntries(calcKeys.map(k => [k, calcFormula(k, d)]));
   }
 
   // ── compute emme per formula with custom A for a specific IOL ─
@@ -269,19 +140,15 @@ function printReport(mode, cfg) {
   }
 
   // ── IOL power range HTML — rango configurable ────────────────
-  function rangeRows(emme, targetRx, bgRec, formulaKey, elp, al, k) {
+  function rangeRows(emme, targetRx, bgRec, formulaKey, d) {
     if (emme == null) return '<tr><td colspan="2" style="color:#aaa;font-size:7pt;text-align:center;">---</td></tr>';
     const rec  = r2v(emme);
-    const vfF  = (VF && formulaKey && VF[formulaKey]) ? VF[formulaKey] : 0.720;
-    const useExact = (elp != null && al != null && k != null);
     const half = cfgRange;
     const steps = [];
     for (let s = -half; s <= half + 0.001; s += 0.5) steps.push(parseFloat(s.toFixed(1)));
     let rows = steps.map(s => {
       const p  = Math.round((rec + s) * 2) / 2;
-      const rx = useExact
-        ? (rxParaLIO(p, elp, al, k) ?? ((emme - p) * vfF + (targetRx || 0)))
-        : (emme - p) * vfF + (targetRx || 0);
+      const rx = predRx(formulaKey, d, p);
       const isR = Math.abs(s) < 0.01;
       const bg  = isR ? `background:${bgRec||'#e8f5e9'};` : '';
       const fw  = isR ? 'font-weight:900;' : '';
@@ -302,8 +169,7 @@ function printReport(mode, cfg) {
     const axK2 = d.Kaxis ? parseInt(d.Kaxis) : null;
     const axK1 = axK2 ? (((axK2+90-1)%180)+1) : null;
     const dK   = d.K2&&d.K1 ? (d.K2-d.K1) : null;
-    const A=d.A||119.0, SF=((A-118.84)/1.45).toFixed(2), pACD=((A-118.84)/1.45+4.97).toFixed(2);
-    const a0=(-0.3+(A-119)/6).toFixed(3);
+    const A    = d.A || '---';
     return `<div style="font-size:7.5pt;line-height:1.6;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:0 6px;">
       <b>AL</b><span>${d.AL} mm</span>       <b>Avg.K</b><span>${K.toFixed(2)} D</span>
       <b>ACD</b><span>${d.ACD||'---'} mm</span>  <b>K1</b><span>${d.K1||'---'} D${axK1?' @ '+axK1+'°':''}</span>
@@ -365,6 +231,28 @@ function printReport(mode, cfg) {
     <hr style="border:none;border-top:0.5px solid #888;margin:0 0 6px 0;">`;
   }
 
+  // ── Calculadoras oficiales (fórmulas con derechos de autor) ──
+  function externalPrintBlock() {
+    if (!extKeys.length) return '';
+    return `<div style="font-size:7pt;border:0.5px solid #ccc;border-radius:4px;padding:4px 8px;margin-top:6px;">
+      <b>Verificar en calculadoras oficiales (algoritmos propietarios, no calculados por LIOmetría):</b>
+      ${extKeys.map(k => `${FL[k]} — ${EXTERNAL_CALCS[k].url}`).join(' &nbsp;·&nbsp; ')}
+    </div>`;
+  }
+
+  // ── Bloque tórico (cálculo vectorial) ──
+  function toricPrintBlock(dA, dB) {
+    const one = (d, lbl) => {
+      if (!d || !d.AL) return '';
+      const tr = calcToric(d);
+      return `<div><b>${lbl}</b> · Astigm. neto ${tr.netCyl.toFixed(2)} D @ ${tr.suggestedAxis}° ·
+        Cil. plano LIO <b>${tr.toricPow.toFixed(2)} D</b> · Eje <b>${tr.suggestedAxis}°</b> ·
+        Esf. (Holladay 1) <b>${tr.spherePow!=null?r2(tr.spherePow).toFixed(1):'---'} D</b></div>`;
+    };
+    return `<div style="font-size:7.5pt;border:1px solid #888;border-radius:4px;padding:4px 8px;margin-top:6px;">
+      <b>LIO TÓRICO — cálculo vectorial</b>${one(dA, cfgOIFirst?'OS':'OD')}${one(dB, cfgOIFirst?'OD':'OS')}</div>`;
+  }
+
   // ══════════════════════════════════════════════════════════
   // MODE A: BY FORMULA (IOLMaster style)
   // ══════════════════════════════════════════════════════════
@@ -373,24 +261,20 @@ function printReport(mode, cfg) {
     const emOD = odData?.AL ? calcEmme(odData) : null;
     const emOS = oiData?.AL ? calcEmme(oiData) : null;
 
-    const FORMULA_DEFS = [
-      { k:'Kane',      label:'Kane 2020 ★', const_fn: d => `LF: ${fmt((d.A||119)-118,2,true)}&nbsp; DF: +5.0` },
-      { k:'Barrett',   label:'Barrett II',  const_fn: d => `LF: ${fmt((d.A||119)-118,2,true)}&nbsp; DF: +5.0` },
-      { k:'SRKT',      label:'SRK®/T',      const_fn: d => `A: ${d.A||119}` },
-      { k:'HofferQ',   label:'Hoffer® Q',   const_fn: d => `pACD: ${((d.A-118.84)/1.45+4.97).toFixed(2)}` },
-      { k:'Holladay1', label:'Holladay 1',  const_fn: d => `SF: ${((d.A-118.84)/1.45).toFixed(2)}` },
-      { k:'Holladay2', label:'Holladay 2',  const_fn: d => `SF: ${((d.A-118.84)/1.45).toFixed(2)}` },
-      { k:'Haigis',    label:'Haigis',      const_fn: d => `a0:${(-0.3+(d.A-119)/6).toFixed(3)} a1:+0.400 a2:+0.100` },
-      { k:'EVO',       label:'EVO 2.0',     const_fn: d => `LF: ${fmt((d.A||119)-118,2,true)}` },
-      { k:'PearlDGS',  label:'PEARL-DGS',   const_fn: d => '' },
-    ].filter(f => hasF(f.k));
+    // Constantes mostradas según la definición publicada de cada fórmula
+    function constStrFor(k, d) {
+      const A = d.A || 0;
+      if (/^SRKT|^Masket/.test(k)) return `A: ${A}`;
+      if (/^HofferQ/.test(k)) return `pACD: ${(0.58357*A - 63.896).toFixed(2)}`;
+      if (/^Holladay1|^DoubleK/.test(k)) return `SF: ${(0.5663*A - 65.60).toFixed(2)}`;
+      if (/^Haigis/.test(k)) return d.haigis ? `a0:${d.haigis.a0} a1:${d.haigis.a1} a2:${d.haigis.a2}` : 'Sin constantes a0/a1/a2';
+      if (k === 'Shammas') return `C: ${(0.5835*A - 64.40).toFixed(2)}`;
+      return '';
+    }
+    const FORMULA_DEFS = calcKeys.map(k => ({ k, label: FL[k], const_fn: d => constStrFor(k, d) }));
 
     // Build 3-column grid of formula blocks
     function formulaBlock(label, constStr, emODv, emOSv, targetOD, targetOS, formulaKey, dOD, dOI) {
-      const elpOD = dOD ? getELP(formulaKey, dOD) : null;
-      const elpOI = dOI ? getELP(formulaKey, dOI) : null;
-      const alOD  = dOD?.AL, kOD = dOD ? Km(dOD) : null;
-      const alOI  = dOI?.AL, kOI = dOI ? Km(dOI) : null;
       return `
       <div style="border:1px solid #ccc;padding:3px 5px;flex:1;min-width:0;">
         <div style="font-size:7pt;font-weight:700;border-bottom:1px solid #888;margin-bottom:2px;
@@ -403,14 +287,14 @@ function printReport(mode, cfg) {
             <table style="width:100%;border-collapse:collapse;font-size:7.5pt;">
               <tr style="background:#ccc;"><th style="padding:1px 4px;text-align:right;font-size:6.5pt;">IOL (D)</th>
                   <th style="padding:1px 4px;text-align:right;font-size:6.5pt;">Res.SE</th></tr>
-              ${rangeRows(emODv, targetOD, '#e8f5e9', formulaKey, elpOD, alOD, kOD)}
+              ${rangeRows(emODv, targetOD, '#e8f5e9', formulaKey, dOD)}
             </table>
           </div>
           <div>
             <table style="width:100%;border-collapse:collapse;font-size:7.5pt;">
               <tr style="background:#ccc;"><th style="padding:1px 4px;text-align:right;font-size:6.5pt;">IOL (D)</th>
                   <th style="padding:1px 4px;text-align:right;font-size:6.5pt;">Res.SE</th></tr>
-              ${rangeRows(emOSv, targetOS, '#fce4ec', formulaKey, elpOI, alOI, kOI)}
+              ${rangeRows(emOSv, targetOS, '#fce4ec', formulaKey, dOI)}
             </table>
           </div>
         </div>
@@ -438,25 +322,12 @@ function printReport(mode, cfg) {
       if (!brand && !model) return '';
 
       // Fórmula principal para este bloque: Kane → Barrett → primera disponible
-      const prefOrder = ['Kane','Barrett','EVO','Holladay2','Haigis','Holladay1','SRKT','HofferQ','PearlDGS'];
-      const primaryKey = prefOrder.find(k => hasF(k)) || (FORMULA_DEFS[0]?.k);
+      // Fórmula principal: la primera fórmula calculada seleccionada
+      const primaryKey = FORMULA_DEFS[0]?.k;
       if (!primaryKey) return '';
+      const primaryLabel = FL[primaryKey];
 
-      const primaryLabel = {
-        Kane:'Kane 2020', Barrett:'Barrett II', EVO:'EVO 2.0', Holladay2:'Holladay 2',
-        Haigis:'Haigis', Holladay1:'Holladay 1', SRKT:'SRK/T', HofferQ:'Hoffer Q', PearlDGS:'PEARL-DGS'
-      }[primaryKey] || primaryKey;
-
-      const vfPrim = VF[primaryKey] || 0.720;
-
-      // LF y DF (lens factor / distance factor) estilo Barrett
-      function lensConst(d) {
-        if (!d) return '';
-        const A = d.A || 119;
-        const LF = fmt(A - 118, 2, true);
-        const DF = '+5.0'; // convención Barrett para ojo fáquico normal
-        return `LF = ${LF} &nbsp; DF = ${DF}`;
-      }
+      function lensConst(d) { return d ? constStrFor(primaryKey, d) : ''; }
 
       // Tabla ±1.5D para un ojo
       function eyeTable(emmeVal, targetRx, bgHeader, eyeLabel) {
@@ -465,14 +336,14 @@ function printReport(mode, cfg) {
         const steps = [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5];
         const tRows = steps.map(s => {
           const p  = Math.round((rec + s) * 2) / 2;
-          const rx = (emmeVal - p) * vfPrim + (targetRx || 0);
+          const rx = predRx(primaryKey, eyeLabel==='OD'?odData:oiData, p);
           const isR = Math.abs(s) < 0.01;
           const rowBg = isR ? bgHeader.replace('33','18') : '';
           const fw    = isR ? 'font-weight:900;' : '';
           return `<tr style="background:${rowBg};${fw}">
             <td style="text-align:right;padding:2px 7px;border:0.5px solid #ccc;">${fmt(p,2,true)}</td>
             <td style="text-align:right;padding:2px 7px;border:0.5px solid #ccc;
-              color:${Math.abs(rx)<0.125?'#1a5c1a':Math.abs(rx)<0.625?'#333':'#993C1D'}">${fmt(rx,2,true)}</td>
+              color:${rx!=null&&Math.abs(rx)<0.125?'#1a5c1a':rx!=null&&Math.abs(rx)<0.625?'#333':'#993C1D'}">${fmt(rx,2,true)}</td>
           </tr>`;
         }).join('');
         return `
@@ -524,7 +395,7 @@ function printReport(mode, cfg) {
         <div style="font-size:6pt;color:#888;margin-top:4px;">
           ★ Fila resaltada = potencia recomendada para implantación &nbsp;·&nbsp;
           Verde: emetropía ±0.12D &nbsp;·&nbsp; Rojo: error &gt;0.62D &nbsp;·&nbsp;
-          Factor vértice: ${vfPrim.toFixed(3)}
+          Rx esperada por inversión exacta de ${primaryLabel}
         </div>
       </div>`;
     }
@@ -568,7 +439,9 @@ function printReport(mode, cfg) {
       <span><span style="display:inline-block;width:10px;height:10px;background:#e8f5e9;border:0.5px solid #ccc;vertical-align:middle;"></span> ${cfgOIFirst?'OS':'OD'} recomendada</span>
       <span><span style="display:inline-block;width:10px;height:10px;background:#fce4ec;border:0.5px solid #ccc;vertical-align:middle;"></span> ${cfgOIFirst?'OD':'OS'} recomendada</span>
     </div>
-    ${gridRows}` : ''}`;
+    ${gridRows}` : ''}
+    ${mod === 1 ? toricPrintBlock(eyeODData, eyeOSData) : ''}
+    ${externalPrintBlock()}`;
 
       // Restore
       calc.iolBrand = _origBrand; calc.iolModel = _origModel;
@@ -604,26 +477,17 @@ function printReport(mode, cfg) {
     // For each IOL compute emme with its specific A-constant
     // Show: IOL name | Fórmula | OD IOL(D) | OD Res.SE | OS IOL(D) | OS Res.SE
     // Use the primary selected formula (Kane if available, else Barrett, else SRKT)
-    const primaryFormulas = [
-      { k:'Kane',    label:'Kane 2020', fn: calcKane },
-      { k:'Barrett', label:'Barrett II', fn: calcBarrett },
-      { k:'SRKT',    label:'SRK/T', fn: calcSRKT },
-    ];
+    // Fórmulas calculadas seleccionadas (máx. 3); por defecto SRK/T + Hoffer Q + Holladay 1
+    const keyFormulas = calcKeys.length ? calcKeys : ['SRKT','HofferQ','Holladay1'];
+    const formulasToShow = keyFormulas.slice(0,3).map(k => ({ k, label: FL[k] }));
 
-    function getEmmeForFormula(d, A, fnKey) {
+    // Datos del ojo con la Cte-A (y constantes Haigis) de cada LIO del catálogo
+    function eyeForIOL(d, iol) {
       if (!d || !d.AL) return null;
-      const dd = { ...d, A };
-      if (fnKey==='Kane')    return calcKane(dd);
-      if (fnKey==='Barrett') return calcBarrett(dd);
-      if (fnKey==='SRKT')    return calcSRKT(dd);
-      if (fnKey==='Haigis')  return calcHaigis(dd);
-      if (fnKey==='HofferQ') return calcHofferQ(dd);
-      return null;
+      const dd = { ...d, A: iol.A };
+      if (iol.haigis) dd.haigis = { ...iol.haigis }; else delete dd.haigis;
+      return dd;
     }
-
-    // Use selected formulas or default to Kane+Barrett+SRKT
-    const formulasToShow = primaryFormulas.filter(f => hasF(f.k)).slice(0,3);
-    if (formulasToShow.length === 0) formulasToShow.push(...primaryFormulas.slice(0,2));
 
     // Build comparison table
     // Header spans: IOL info | Formula1 OD/OS | Formula2 OD/OS | Formula3 OD/OS
@@ -659,12 +523,13 @@ function printReport(mode, cfg) {
         <td style="padding:2px 5px;border:0.5px solid #ddd;text-align:center;">${iol.A}</td>`;
 
       formulasToShow.forEach(f => {
-        const emOD = getEmmeForFormula(odData, iol.A, f.k);
-        const emOS = getEmmeForFormula(oiData, iol.A, f.k);
+        const dOD = eyeForIOL(odData, iol), dOS = eyeForIOL(oiData, iol);
+        const emOD = dOD ? calcFormula(f.k, dOD) : null;
+        const emOS = dOS ? calcFormula(f.k, dOS) : null;
         const pOD  = emOD != null ? r2v(emOD) : null;
         const pOS  = emOS != null ? r2v(emOS) : null;
-        const rxOD = emOD != null && pOD != null ? ((emOD-pOD)*vf + (odData?.T||0)) : null;
-        const rxOS = emOS != null && pOS != null ? ((emOS-pOS)*vf + (oiData?.T||0)) : null;
+        const rxOD = pOD != null ? predRx(f.k, dOD, pOD) : null;
+        const rxOS = pOS != null ? predRx(f.k, dOS, pOS) : null;
 
         tableHTML += `
           <td style="padding:2px 4px;border:0.5px solid #ddd;text-align:right;font-weight:600;">
@@ -787,7 +652,7 @@ function printReport(mode, cfg) {
   <!-- ══ FOOTER ════════════════════════════════════════════ -->
   <div style="text-align:center;font-size:6.5pt;color:#999;margin-top:6px;
               border-top:1px solid #eee;padding-top:4px;">
-    LIOmetría v2.2 &nbsp;·&nbsp; Resultados orientativos.
+    LIOmetría v2.3 &nbsp;·&nbsp; Resultados orientativos.
     La responsabilidad clínica es exclusiva del médico tratante.
     &nbsp;·&nbsp; ${dateStr} ${timeStr}
   </div>`;

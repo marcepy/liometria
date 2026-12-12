@@ -77,23 +77,18 @@ function generateSyntheticPop(cat, n, seed) {
   });
 }
 
-// Run all formulas on one eye with a given target
+// Solo fórmulas publicadas calculadas por LIOmetría (Haigis requiere constantes
+// propias del LIO, por eso no entra en la población sintética).
+const SIM_FORMULAS = ['SRKT','HofferQ','Holladay1'];
 function simRunEye(d, targetSE, step) {
   const dT = {...d, T: targetSE};
-  const fns = {
-    Kane: calcKane, Barrett: calcBarrett, SRKT: calcSRKT,
-    HofferQ: calcHofferQ, Holladay1: calcHolladay1,
-    Haigis: calcHaigis, EVO: calcEVO,
-  };
   const results = {};
-  for (const [k, fn] of Object.entries(fns)) {
-    const emm  = fn(dT);
+  for (const k of SIM_FORMULAS) {
+    const emm = calcFormula(k, dT);
     if (emm == null) { results[k] = null; continue; }
-    const cont  = emm;  // vergencia() already applies target via alParaTarget()
-    const rounded = Math.round(cont / step) * step;
-    const elp   = getELP(k, dT);
-    const se    = elp != null ? rxParaLIO(rounded, elp, d.AL, Km(d)) : null;
-    results[k] = { emm, cont, rounded, se };
+    const rounded = Math.round(emm / step) * step;
+    const se = predRx(k, dT, rounded);
+    results[k] = { emm, cont: emm, rounded, se };
   }
   return results;
 }
@@ -116,7 +111,7 @@ function runSim() {
   const n     = parseInt(document.getElementById('simN')?.value      || 300);
 
   const pop = generateSyntheticPop(cat, n);
-  const formulas = ['Kane','Barrett','EVO','Haigis','SRKT','HofferQ','Holladay1'];
+  const formulas = SIM_FORMULAS;
   const agg = {};
   formulas.forEach(k => agg[k] = { powers:[], ses:[] });
 
@@ -141,8 +136,6 @@ function runSim() {
   const phys = SIM_PHYS[cat] || [0, 50];
 
   // ── Metrics ───────────────────────────────────────────────────────────────
-  const newer = ['Kane','Barrett','EVO'];
-  const newerMeanSE = simStats(newer.flatMap(k => agg[k].ses));
   const within025 = formulas.filter(k => {
     const s = stats[k].se;
     return s && Math.abs(s.mean - tgt) <= 0.25;
@@ -169,9 +162,9 @@ function runSim() {
       <div style="font-size:10px;color:var(--text3)">fórmulas en rango</div>
     </div>
     <div style="background:var(--bg2);border-radius:8px;padding:.6rem .8rem">
-      <div style="font-size:11px;color:var(--text2);margin-bottom:2px">MAE lit. Kane (5ª gen)</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:2px">Referencia lit.: Kane (calc. oficial)</div>
       <div style="font-size:18px;font-weight:500">0.286 D</div>
-      <div style="font-size:10px;color:var(--text3)">84.1% dentro ±0.50D</div>
+      <div style="font-size:10px;color:var(--text3)">MAE · 84.1% dentro ±0.50D</div>
     </div>`;
 
   // ── Bar chart ─────────────────────────────────────────────────────────────
@@ -258,10 +251,9 @@ function runSim() {
       const physBadge = physOk
         ? '<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:var(--bg-success,#EAF3DE);color:var(--text-success,#27500A)">✓ OK</span>'
         : '<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#FAEEDA;color:#633806">Revisar</span>';
-      const newer3 = ['Kane','Barrett','EVO'].includes(k);
-      const tdStyle = newer3 ? 'color:var(--blue,#378ADD);font-weight:500' : '';
+      const tdStyle = '';
       return `<tr style="border-bottom:.5px solid var(--border)">
-        <td style="padding:5px 8px;${tdStyle}">${k === 'Barrett' ? 'Barrett II' : k === 'SRKT' ? 'SRK/T' : k === 'HofferQ' ? 'Hoffer Q' : k}</td>
+        <td style="padding:5px 8px;${tdStyle}">${FL[k] || k}</td>
         <td style="padding:5px 8px;font-size:11px;color:var(--text2)">${lit.gen||'—'}</td>
         <td style="padding:5px 8px;text-align:right">${ps ? ps.mean.toFixed(2) : '—'}</td>
         <td style="padding:5px 8px;text-align:right;color:var(--text2)">±${ps ? ps.sd.toFixed(2) : '—'}</td>

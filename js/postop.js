@@ -8,7 +8,7 @@
      ADD COLUMN IF NOT EXISTS postop_oi  jsonb;
 
    Estructura de postop_od / postop_oi:
-   { sph, cyl, axis, va, date, obs, se, errors: {Kane, Barrett, ...} }
+   { sph, cyl, axis, va, date, obs, se, errors: {SRKT, HofferQ, ...} }
    ============================================================ */
 
 let _postopCalcId = null;   // ID del cálculo que se está editando
@@ -20,23 +20,24 @@ function calcSE_rx(sph, cyl) {
   return s + (isNaN(c) ? 0 : c / 2);
 }
 
+// Error de predicción = SE postop real − Rx predicha por la fórmula para la
+// potencia redondeada (0.5 D) que habría indicado. Solo fórmulas calculadas
+// por LIOmetría (las externas no tienen predicción local).
+function predictionFor(k, d) {
+  const emme = calcFormula(k, d);
+  if (emme == null) return null;
+  const P_impl = Math.round(emme * 2) / 2;
+  const rx_pred = predRx(k, d, P_impl);
+  return rx_pred == null ? null : { P_impl, rx_pred };
+}
+
 function calcPredErrors(calcData, se_postop, eye) {
   const d = calcData[eye === 'OD' ? 'datos_od' : 'datos_oi'];
   if (!d || se_postop == null) return {};
-  const sel = new Set(calcData.selected_formulas || []);
-  const VF = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-               Holladay1:0.700, Holladay2:0.700, Haigis:0.700, EVO:0.700, PearlDGS:0.700 };
-  const FNS = { Kane:calcKane, Barrett:calcBarrett, SRKT:calcSRKT,
-                HofferQ:calcHofferQ, Holladay1:calcHolladay1, Haigis:calcHaigis,
-                EVO:calcEVO, PearlDGS:calcPearlDGS, Holladay2:calcHolladay2 };
   const errors = {};
-  Object.entries(FNS).forEach(([k, fn]) => {
-    if (!sel.has(k)) return;
-    const emme = fn(d);
-    if (emme == null) return;
-    const P_impl = Math.round(emme * 2) / 2;
-    const rx_pred = (emme - P_impl) * (VF[k] || 0.72) + (d.T || 0);
-    errors[k] = parseFloat((se_postop - rx_pred).toFixed(3));
+  (calcData.selected_formulas || []).filter(isCalcFormula).forEach(k => {
+    const p = predictionFor(k, d);
+    if (p) errors[k] = parseFloat((se_postop - p.rx_pred).toFixed(3));
   });
   return errors;
 }
@@ -129,12 +130,12 @@ function refreshPostopErrPreview() {
   const formulasUsedEl = document.getElementById('postopFormulasUsed');
   if (formulasUsedEl) {
     const chips = sel.map(f => {
-      const isRec = f === 'Kane' || f === 'Kane_KC' || f === 'Kane_Toric';
+      const isRec = isExternalFormula(f);
       return `<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 8px;
         border-radius:20px;font-weight:600;border:.5px solid;margin:2px 2px 2px 0;
         background:${isRec?'#F3EAFB':'var(--bg3)'};color:${isRec?'#4A0C7C':'var(--text2)'};
         border-color:${isRec?'#9B59D4':'var(--border2)'}">
-        ${isRec?'<i class="ti ti-math-function" style="font-size:9px"></i> ':''}${FL[f]||f}
+        ${isRec?'<i class="ti ti-external-link" style="font-size:9px"></i> ':''}${FL[f]||f}
       </span>`;
     }).join('');
     formulasUsedEl.innerHTML = `
@@ -169,17 +170,12 @@ function refreshPostopErrPreview() {
     }
 
     // Fila por fórmula — muestra nombre + potencia calculada + Rx predicha + error
-    const VF = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-                 Holladay1:0.700, Holladay2:0.700, Haigis:0.700, EVO:0.700, PearlDGS:0.700 };
-    const FNS = { Kane:calcKane, Barrett:calcBarrett, SRKT:calcSRKT,
-                  HofferQ:calcHofferQ, Holladay1:calcHolladay1, Haigis:calcHaigis,
-                  EVO:calcEVO, PearlDGS:calcPearlDGS, Holladay2:calcHolladay2 };
-    const isRec = f => f === 'Kane' || f === 'Kane_KC' || f === 'Kane_Toric';
+    const isRec = () => false;
 
     Object.entries(errors).forEach(([k, err]) => {
-      const emme    = FNS[k] ? FNS[k](data) : null;
-      const P_impl  = emme != null ? Math.round(emme * 2) / 2 : null;
-      const rx_pred = emme != null ? (emme - P_impl) * (VF[k] || 0.72) + (data.T || 0) : null;
+      const p       = predictionFor(k, data);
+      const P_impl  = p ? p.P_impl : null;
+      const rx_pred = p ? p.rx_pred : null;
       const sign    = err >= 0 ? '+' : '';
       const absErr  = Math.abs(err);
       const errColor = absErr <= 0.25 ? '#27500A' : absErr <= 0.50 ? '#633806' : '#993C1D';

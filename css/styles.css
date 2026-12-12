@@ -99,10 +99,13 @@
   .fchip.active { background: #E6F1FB; color: #0C447C; border-color: #378ADD; font-weight: 600; }
   .fchip.ai.active { background: #EAF3DE; color: #27500A; border-color: #639922; }
   .fchip.kane.active { background: #F3EAFB; color: #4A0C7C; border-color: #9B59D4; font-weight: 600; }
+  .fchip.ext { border-style: dashed; }
+  .fchip.ext.active { background: #FFF8E6; color: #633806; border-color: #EF9F27; }
   @media (prefers-color-scheme: dark) {
     .fchip.active { background: #0a1f36; color: #85B7EB; }
     .fchip.ai.active { background: #1a3010; color: #C0DD97; }
     .fchip.kane.active { background: #1e0a36; color: #C99DF0; }
+    .fchip.ext.active { background: #2a1e05; color: #F5C46B; }
   }
 
   /* BUTTONS */

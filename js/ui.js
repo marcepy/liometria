@@ -46,12 +46,13 @@ function setMod(m) {
 
 function renderFormulas(m) {
   const list = FORMULA_SETS[m];
-  activeF = new Set([list[0], list[1]]);
+  activeF = new Set(list);
   const grid = document.getElementById('formulaGrid');
   grid.innerHTML = list.map(f => {
-    const isAI = f.startsWith('AI');
-    const isKane = f === 'Kane' || f === 'Kane_KC';
-    return `<div class="fchip${isAI?' ai':''}${isKane?' kane':''}${activeF.has(f)?' active':''}" id="chip_${f}" onclick="togF('${f}')">${isAI ? '<i class="ti ti-sparkles" style="font-size:11px"></i> ' : isKane ? '<i class="ti ti-math-function" style="font-size:11px"></i> ' : ''}${FL[f]}</div>`;
+    const ext = isExternalFormula(f);
+    const icon = ext ? '<i class="ti ti-external-link" style="font-size:11px"></i> ' : '<i class="ti ti-math-function" style="font-size:11px"></i> ';
+    const title = ext ? `Algoritmo propietario — se abre en ${EXTERNAL_CALCS[f].site}` : 'Fórmula publicada — calculada por LIOmetría';
+    return `<div class="fchip${ext?' ext':''}${activeF.has(f)?' active':''}" id="chip_${f}" title="${title}" onclick="togF('${f}')">${icon}${FL[f]}</div>`;
   }).join('');
 }
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LIOmetría — Calculador de LIO para Oftalmólogos</title>
-<meta name="description" content="Calculador de LIO para oftalmólogos de Paraguay. Módulos: Estándar, Tórico, Post-LASIK/PRK, Queratocono, Queratotomía Radiada. Kane 2020, Barrett, EVO 2.0 y más.">
+<meta name="description" content="Calculador de LIO para oftalmólogos de Paraguay. Módulos: Estándar, Tórico, Post-LASIK/PRK, Queratocono, Queratotomía Radiada. Fórmulas publicadas SRK/T, Hoffer Q, Holladay 1, Haigis y enlaces a Kane, Barrett y EVO oficiales.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/tabler-icons.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -132,7 +132,7 @@
       </div>
 
       <p style="text-align:center; font-size:11px; color:var(--text3); margin-top:.75rem;">
-        Para oftalmólogos de Paraguay · Feedback: liometria@gmail.com · v2.2
+        Para oftalmólogos de Paraguay · Feedback: liometria@gmail.com · v2.3
       </p>
     </div>
   </div>
@@ -241,7 +241,7 @@
             <div class="field"><label>Objetivo Rx <span class="u">D</span></label><input type="number" step=".25" id="OD_T" placeholder="0.00" min="-3" max=".5"></div>
           </div>
           <div style="margin-top:8px;">
-            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(Kane)</span></label>
+            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(para Kane online)</span></label>
               <select id="OD_Sex"><option value="M">Masculino</option><option value="F">Femenino</option></select>
             </div>
           </div>
@@ -307,7 +307,7 @@
             <div class="field"><label>Objetivo Rx <span class="u">D</span></label><input type="number" step=".25" id="OI_T" placeholder="0.00" min="-3" max=".5"></div>
           </div>
           <div style="margin-top:8px;">
-            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(Kane)</span></label>
+            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(para Kane online)</span></label>
               <select id="OI_Sex"><option value="M">Masculino</option><option value="F">Femenino</option></select>
             </div>
           </div>
@@ -404,7 +404,7 @@
           <div class="field"><label>K preop. curva <span class="u">D</span></label><input type="number" step=".01" id="preK2" placeholder="44.25"></div>
         </div>
         <div class="divider"></div>
-        <p style="font-size:11px; color:var(--text2); line-height:1.5;"><i class="ti ti-info-circle" style="font-size:12px; vertical-align:-1px"></i> La K medida post-refractiva subestima la potencia corneal real, causando hipercorrección si no se ajusta. Fórmulas recomendadas: Barrett True-K, Haigis-L, Shammas. Objetivo sugerido: -0.25 a -0.50D.</p>
+        <p style="font-size:11px; color:var(--text2); line-height:1.5;"><i class="ti ti-info-circle" style="font-size:12px; vertical-align:-1px"></i> Tras láser miópico la K medida sobreestima la potencia corneal real y, sin corrección, produce sorpresa hipermetrópica. Haigis-L y Shammas-PL están validadas solo para láser miópico. Comparar con Barrett True-K y la calculadora ASCRS. Objetivo sugerido: -0.25 a -0.50D.</p>
       </div>
 
       <!-- QUERATOCONO -->
@@ -877,7 +877,7 @@
   <!-- PRINT AREA -->
   <div id="printArea"></div>
 
-  <footer>LIOmetría v2.2 · Para uso exclusivo de oftalmólogos · Los resultados son orientativos. La responsabilidad clínica es del médico tratante.</footer>
+  <footer>LIOmetría v2.3 · Para uso exclusivo de oftalmólogos · Los resultados son orientativos. La responsabilidad clínica es del médico tratante.</footer>
 </div>
 
 <!-- Módulos JS — orden de carga obligatorio (scope global compartido) -->
@@ -885,7 +885,7 @@
 <script src="js/config.js"></script>        <!-- Supabase + estado + constantes -->
 <script src="js/auth.js"></script>          <!-- Login, registro, logout, sesión -->
 <script src="js/ui.js"></script>            <!-- Helpers base (gv, gn, showTab, setMod…) -->
-<script src="js/formulas.js"></script>      <!-- Óptica + fórmulas (Kane, Barrett, EVO…) -->
+<script src="js/formulas.js"></script>      <!-- Fórmulas publicadas (SRK/T, Hoffer Q, Holladay 1, Haigis…) -->
 <script src="js/calcular.js"></script>      <!-- Orquestación calcAll + rendering resultados -->
 <script src="js/historial.js"></script>     <!-- CRUD historial (Supabase) -->
 <script src="js/perfil.js"></script>        <!-- Perfil médico + cambio de contraseña -->
