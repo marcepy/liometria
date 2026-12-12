@@ -595,6 +595,31 @@
       </div>
     </div>
 
+    <!-- ===== ASISTENTE ===== -->
+    <button id="asstFab" class="asst-fab" onclick="toggleAssistant()" title="Asistente LIOmetría">
+      <i class="ti ti-message-chatbot"></i> Asistente
+    </button>
+    <div id="asstPanel" class="asst-panel hidden" role="dialog" aria-label="Asistente LIOmetría">
+      <div class="asst-head">
+        <span><i class="ti ti-message-chatbot"></i> Asistente LIOmetría <span class="badge" style="font-size:9px;">beta</span></span>
+        <span>
+          <button id="asstSpeakBtn" class="asst-icon" onclick="asstToggleSpeak()" title="Leer respuestas en voz alta"><i class="ti ti-volume"></i></button>
+          <button class="asst-icon" onclick="asstReset()" title="Nueva conversación"><i class="ti ti-refresh"></i></button>
+          <button class="asst-icon" onclick="toggleAssistant(false)" title="Cerrar"><i class="ti ti-x"></i></button>
+        </span>
+      </div>
+      <div id="asstMsgs" class="asst-msgs"></div>
+      <div class="asst-privacy"><i class="ti ti-lock"></i> Texto e imágenes se envían a un servicio de IA externo (Anthropic) para leerlos. No incluyas nombre ni documento del paciente. Las potencias las calcula LIOmetría; verificá siempre los datos cargados.</div>
+      <div id="asstAttach" class="asst-attach"></div>
+      <div class="asst-input">
+        <label class="asst-icon" title="Adjuntar foto o PDF del biómetro"><i class="ti ti-photo-plus"></i>
+          <input type="file" accept="image/*,application/pdf" multiple hidden onchange="asstAttach(event)"></label>
+        <textarea id="asstInput" rows="1" placeholder="Dictá o escribí: «ojo derecho, AL 23.45, K1 43.2…»" onkeydown="asstKey(event)"></textarea>
+        <button id="asstMicBtn" class="asst-icon" onclick="asstToggleMic()" title="Dictar"><i class="ti ti-microphone"></i></button>
+        <button class="asst-icon asst-send" onclick="asstSend()" title="Enviar"><i class="ti ti-send"></i></button>
+      </div>
+    </div>
+
   </div><!-- /appPage -->
 
   <!-- ===== MODAL CONFIGURACIÓN REPORTE ===== -->
@@ -896,6 +921,7 @@
 <script src="js/postop.js"></script>        <!-- Seguimiento postoperatorio + error de predicción -->
 <script src="js/resultados.js"></script>    <!-- renderResults + exportación CSV PEARL-DGS -->
 <script src="js/simulacion.js"></script>    <!-- Simulación con población sintética -->
+<script src="js/asistente.js"></script>     <!-- Asistente: dictado, imágenes, preguntas -->
 <script src="js/main.js"></script>          <!-- Init: setMod, initIOLSelector, initSession -->
 </body>
 </html>

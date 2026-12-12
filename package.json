@@ -1,0 +1,14 @@
+{
+  "name": "liometria",
+  "private": true,
+  "description": "Calculador de LIO para oftalmólogos de Paraguay",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test tests/formulas.test.js tests/asistente.test.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "zod": "^4.6.7"
+  }
+}
