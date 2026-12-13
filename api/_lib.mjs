@@ -1,7 +1,9 @@
 // Helpers compartidos por las funciones de /api (el "_" evita que Vercel lo publique como ruta).
 import Anthropic from "@anthropic-ai/sdk";
 
-export const MODEL = "claude-opus-5-5";
+// Haiku 5.5: el modelo más económico, suficiente para leer biometría y conversar.
+// No admite respaldo automático del lado del servidor (no enviar "fallbacks").
+export const MODEL = "claude-haiku-5-5";
 export const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 /** Valida el token de sesión de Supabase del médico. Devuelve true si es válido. */

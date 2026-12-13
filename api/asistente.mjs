@@ -101,11 +101,9 @@ export function buildMessages(body) {
 export async function runTurn(client, body) {
   const message = await client.beta.messages.parse({
     model: MODEL,
-    max_tokens: 4096,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    max_tokens: 8192,
     cache_control: { type: "ephemeral" },
-    output_config: { effort: "medium", format: betaZodOutputFormat(AssistantTurn) },
+    output_config: { effort: "high", format: betaZodOutputFormat(AssistantTurn) },
     system: SYSTEM_PROMPT,
     messages: buildMessages(body),
   });

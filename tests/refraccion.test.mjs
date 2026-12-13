@@ -15,7 +15,8 @@ test("runRefraccion: envía la imagen y devuelve la refracción parseada", async
   assert.deepStrictEqual(out, { refraccion: rx });
   const p = c.calls[0];
   assert.deepStrictEqual(p.messages[0].content.map(x => x.type), ["image", "text"]);
-  assert.strictEqual(p.fallbacks, "default");
+  assert.strictEqual(p.model, "claude-haiku-5-5");
+  assert.strictEqual(p.fallbacks, undefined);
 });
 
 test("runRefraccion: rechaza archivos que no son imagen sin llamar a la API", async () => {

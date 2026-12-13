@@ -41,14 +41,15 @@ test("buildMessages: empieza con usuario, alterna roles y agrega estado + imáge
   assert.match(last.content.at(-1).text, /Cirujano: AL 23\.45/);
 });
 
-test("runTurn: usa salida estructurada, fallbacks y el prompt fijo", async () => {
+test("runTurn: usa Haiku 5.5, salida estructurada y el prompt fijo, sin fallbacks", async () => {
   const c = fakeClient({ stop_reason: "end_turn", parsed_output: sampleTurn });
   const out = await runTurn(c, { message: "AL 23.45", history: [] });
   assert.deepStrictEqual(out.turno, sampleTurn);
   const p = c.calls[0];
-  assert.strictEqual(p.model, "claude-opus-5-5");
-  assert.strictEqual(p.fallbacks, "default");
-  assert.deepStrictEqual(p.betas, ["server-side-fallback-2026-07-01"]);
+  assert.strictEqual(p.model, "claude-haiku-5-5");
+  assert.strictEqual(p.fallbacks, undefined); // Haiku 5.5 no admite fallbacks
+  assert.strictEqual(p.betas, undefined);
+  assert.strictEqual(p.output_config.effort, "high");
   assert.strictEqual(p.system, SYSTEM_PROMPT);
   assert.ok(p.output_config.format, "debe pedir JSON con esquema");
 });

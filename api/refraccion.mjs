@@ -18,10 +18,8 @@ export async function runRefraccion(client, body) {
   if (!f || typeof f.data !== "string" || !IMAGE_TYPES.has(f.media_type)) return { error: "Imagen no válida." };
   const message = await client.beta.messages.parse({
     model: MODEL,
-    max_tokens: 2048,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(Refraccion) },
+    max_tokens: 4096,
+    output_config: { effort: "medium", format: betaZodOutputFormat(Refraccion) },
     messages: [{
       role: "user",
       content: [
