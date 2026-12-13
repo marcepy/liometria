@@ -1,13 +1,14 @@
-# LIOmetría v2.2
+# LIOmetría v2.3
 
-Calculador de lentes intraoculares (LIO) para oftalmólogos de Paraguay. Permite calcular la potencia del LIO con múltiples fórmulas de cuarta y quinta generación, con soporte para ojos especiales (post-LASIK, queratocono, queratotomía radiada).
+Calculador de lentes intraoculares (LIO) para oftalmólogos de Paraguay. Calcula la potencia del LIO con las fórmulas publicadas (de dominio público) y redirige a la calculadora oficial de las fórmulas con derechos de autor. Incluye módulos para ojos especiales (post-LASIK, queratocono, queratotomía radiada).
 
 ---
 
 ## Características
 
 - **5 módulos de cálculo:** Estándar, Tórico, Post-LASIK/PRK, Queratocono, Queratotomía Radiada (KR)
-- **9 fórmulas en modo estándar:** Kane 2020, Barrett Universal II, EVO 2.0, PEARL-DGS, Holladay 1 y 2, Haigis, Hoffer Q, SRK/T
+- **Fórmulas publicadas calculadas en la app:** SRK/T, Hoffer Q, Holladay 1, Haigis, Haigis-L, Shammas-PL, Masket, Double-K Holladay 1
+- **Fórmulas propietarias → calculadora oficial:** Kane, Barrett (Universal II, True-K, Toric), EVO 2.0, PEARL-DGS, Holladay 2, calculadora ASCRS
 - **Cálculo bilateral** (OD + OI) con biometría independiente por ojo
 - **Microscopía especular** con alertas automáticas por densidad celular
 - **Historial de pacientes** con base de datos en la nube (Supabase)
@@ -30,10 +31,10 @@ liometria/
 └── js/
     ├── env.example.js  # Plantilla de credenciales (va al repo)
     ├── env.js          # Credenciales reales (gitignored — NO commitear)
-    ├── config.js       # Supabase + estado global + constantes
+    ├── config.js       # Supabase + estado + fórmulas por módulo + enlaces oficiales
     ├── auth.js         # Login, registro, logout, sesión
     ├── ui.js           # Helpers base (gv, gn, showTab, setMod…)
-    ├── formulas.js     # Óptica + fórmulas IOL
+    ├── formulas.js     # Fórmulas publicadas (SRK/T, Hoffer Q, Holladay 1, Haigis…)
     ├── calcular.js     # Orquestación calcAll + rendering resultados
     ├── historial.js    # CRUD historial (Supabase)
     ├── perfil.js       # Perfil médico + cambio de contraseña
@@ -45,6 +46,8 @@ liometria/
     ├── resultados.js   # renderResults + exportación CSV PEARL-DGS
     ├── simulacion.js   # Simulación con población sintética
     └── main.js         # Init: setMod, initIOLSelector, initSession
+tests/
+└── formulas.test.js    # Tests de las fórmulas (node --test)
 ```
 
 ---
@@ -89,11 +92,15 @@ Ingresá a `http://localhost:8080`.
 
 | Módulo | Fórmulas disponibles | Indicación |
 |--------|---------------------|------------|
-| **Estándar** | Kane, Barrett II, EVO 2.0, PEARL-DGS, Holladay 1/2, Haigis, Hoffer Q, SRK/T | Ojos sin cirugía corneal previa |
-| **Tórico** | Kane Tórico, Barrett Tórico, EVO Tórico, Holladay 2 Tórico | Astigmatismo corneal > 1.5D |
-| **Post-LASIK/PRK** | Barrett True-K, Haigis-L, Shammas, Masket | Cirugía refractiva previa |
-| **Queratocono** | Kane KC, Barrett True-K KC, Haigis KC, Hoffer Q KC | Ectasia corneal estadios I–IV (Amsler-Krumeich) |
-| **KR** | Barrett True-K KR, Double-K Holladay, Haigis-L KR, ASCRS KR | Queratotomía radiada |
+| Módulo | Calculadas por LIOmetría | Calculadora oficial (enlace) | Indicación |
+|--------|--------------------------|------------------------------|------------|
+| **Estándar** | SRK/T, Hoffer Q, Holladay 1, Haigis* | Kane, Barrett Universal II, EVO 2.0, PEARL-DGS, Holladay 2 | Ojos sin cirugía corneal previa |
+| **Tórico** | Cálculo vectorial + cilindro en plano LIO (Holladay 1) | Barrett Toric, Kane Toric, EVO Toric | Astigmatismo corneal |
+| **Post-LASIK/PRK** | Haigis-L*, Shammas-PL (solo miópico), Masket | Barrett True-K, calculadora ASCRS | Cirugía refractiva previa |
+| **Queratocono** | SRK/T, Hoffer Q, Holladay 1, Haigis* con K medida | Kane KC, Barrett True-K KC | Ectasia corneal |
+| **KR** | Double-K Holladay 1 | Barrett True-K, calculadora ASCRS | Queratotomía radiada |
+
+\* Haigis y Haigis-L requieren las constantes a0/a1/a2 propias del LIO (catálogo). Sin ellas no se calculan.
 
 ---
 
@@ -181,20 +188,30 @@ create policy "calculos_own" on calculos
 
 ## Fórmulas — notas de implementación
 
-Las fórmulas implementadas usan la **ecuación vergencial fundamental** con longitud axial efectiva:
+LIOmetría **solo calcula fórmulas publicadas**, implementadas exactamente como en su publicación original (`js/formulas.js`):
 
+| Fórmula | Referencia |
+|---------|-----------|
+| SRK/T | Retzlaff, Sanders, Kraff. JCRS 1990;16:333 (+ errata) |
+| Holladay 1 | Holladay et al. JCRS 1988;14:17 |
+| Hoffer Q | Hoffer. JCRS 1993;19:700 (+ errata JCRS 2007;33:2) |
+| Haigis | Haigis, en Shammas: *Intraocular Lens Power Calculations*, 2004 |
+| Haigis-L | Haigis. JCRS 2008;34:1658 |
+| Shammas-PL | Shammas & Shammas. JCRS 2007;33:31 |
+| Masket | Masket & Masket. JCRS 2006;32:430 |
+| Double-K | Aramberri. JCRS 2003;29:2063 |
+
+- La **refracción esperada** para cada potencia se obtiene invirtiendo exactamente la misma fórmula (sin factores de vértice aproximados).
+- Las fórmulas con **derechos de autor / algoritmo propietario** (Kane, Barrett, EVO, PEARL-DGS, Holladay 2) **no se reproducen**: la app muestra un enlace a su calculadora oficial (`EXTERNAL_CALCS` en `js/config.js`).
+- No se aplican correcciones empíricas propias ni se modifica el objetivo refractivo del médico.
+
+### Tests
+
+```bash
+node --test tests/formulas.test.js
 ```
-P = (n_vit / (AL - ELP)) - (n_vit / ((n_corneal / K) - ELP))
-```
 
-donde `ELP` (posición efectiva del lente) se predice de forma distinta por cada fórmula.
-
-- **Kane 2020:** 5ª generación, incorpora CCT, sexo y WTW. Corrección no lineal para ojos extremos (AL < 20mm, AL > 26mm).
-- **PEARL-DGS:** Implementación de lente gruesa (Debellemanière et al. AJO 2021). Motor de bisección numérica para potencia exacta.
-- **Hoffer Q:** Única fórmula validada para AL < 20mm. Incluye corrección para nanoftalmos (AL < 16mm) basada en expansión real de la cámara anterior.
-- **SRK/T:** Solo válida para AL ≥ 20mm. Fórmula de referencia histórica de calibración.
-
-> Los coeficientes son aproximaciones calibradas sobre óptica real. Para casos clínicos con AL > 26mm, verificar siempre con la calculadora oficial de Barrett (calc.apacrs.org) o Kane (iolformula.com).
+Verifican SRK/T contra una implementación independiente del paper, la inversión exacta de cada fórmula, las restricciones de uso (Haigis sin constantes, Haigis-L/Shammas solo miópico) y que toda fórmula propietaria redirija a una URL oficial.
 
 ---
 
@@ -211,8 +228,9 @@ donde `ELP` (posición efectiva del lente) se predice de forma distinta por cada
 
 ## Limitaciones conocidas
 
-- Las implementaciones de las fórmulas son aproximaciones calibradas sobre óptica real — no son los algoritmos propietarios originales
-- Para AL > 26mm, la app muestra una advertencia y recomienda verificar externamente
+- Las fórmulas de 5ª generación (Kane, Barrett, EVO, PEARL-DGS) no se calculan localmente: hay que usarlas en su web oficial
+- Para AL > 26mm, la app muestra una advertencia y recomienda verificar con Kane/Barrett oficiales
+- El cálculo tórico es vectorial con astigmatismo posterior fijo (ACP ingresado); para la indicación final usar una calculadora tórica oficial
 - La extracción de datos de autorrefractómetro vía foto (módulo postop) depende de disponibilidad del modelo de IA conectado
 - Sin soporte offline (requiere conexión para auth y datos)
 
@@ -226,4 +244,4 @@ Para uso exclusivo de oftalmólogos. Los resultados son orientativos — la resp
 
 ---
 
-*LIOmetría v2.2 · Paraguay*
+*LIOmetría v2.3 · Paraguay*

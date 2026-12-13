@@ -8,7 +8,7 @@
      ADD COLUMN IF NOT EXISTS postop_oi  jsonb;
 
    Estructura de postop_od / postop_oi:
-   { sph, cyl, axis, va, date, obs, se, errors: {Kane, Barrett, ...} }
+   { sph, cyl, axis, va, date, obs, se, errors: {SRKT, HofferQ, ...} }
    ============================================================ */
 
 let _postopCalcId = null;   // ID del cálculo que se está editando
@@ -20,23 +20,24 @@ function calcSE_rx(sph, cyl) {
   return s + (isNaN(c) ? 0 : c / 2);
 }
 
+// Error de predicción = SE postop real − Rx predicha por la fórmula para la
+// potencia redondeada (0.5 D) que habría indicado. Solo fórmulas calculadas
+// por LIOmetría (las externas no tienen predicción local).
+function predictionFor(k, d) {
+  const emme = calcFormula(k, d);
+  if (emme == null) return null;
+  const P_impl = Math.round(emme * 2) / 2;
+  const rx_pred = predRx(k, d, P_impl);
+  return rx_pred == null ? null : { P_impl, rx_pred };
+}
+
 function calcPredErrors(calcData, se_postop, eye) {
   const d = calcData[eye === 'OD' ? 'datos_od' : 'datos_oi'];
   if (!d || se_postop == null) return {};
-  const sel = new Set(calcData.selected_formulas || []);
-  const VF = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-               Holladay1:0.700, Holladay2:0.700, Haigis:0.700, EVO:0.700, PearlDGS:0.700 };
-  const FNS = { Kane:calcKane, Barrett:calcBarrett, SRKT:calcSRKT,
-                HofferQ:calcHofferQ, Holladay1:calcHolladay1, Haigis:calcHaigis,
-                EVO:calcEVO, PearlDGS:calcPearlDGS, Holladay2:calcHolladay2 };
   const errors = {};
-  Object.entries(FNS).forEach(([k, fn]) => {
-    if (!sel.has(k)) return;
-    const emme = fn(d);
-    if (emme == null) return;
-    const P_impl = Math.round(emme * 2) / 2;
-    const rx_pred = (emme - P_impl) * (VF[k] || 0.72) + (d.T || 0);
-    errors[k] = parseFloat((se_postop - rx_pred).toFixed(3));
+  (calcData.selected_formulas || []).filter(isCalcFormula).forEach(k => {
+    const p = predictionFor(k, d);
+    if (p) errors[k] = parseFloat((se_postop - p.rx_pred).toFixed(3));
   });
   return errors;
 }
@@ -129,12 +130,12 @@ function refreshPostopErrPreview() {
   const formulasUsedEl = document.getElementById('postopFormulasUsed');
   if (formulasUsedEl) {
     const chips = sel.map(f => {
-      const isRec = f === 'Kane' || f === 'Kane_KC' || f === 'Kane_Toric';
+      const isRec = isExternalFormula(f);
       return `<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 8px;
         border-radius:20px;font-weight:600;border:.5px solid;margin:2px 2px 2px 0;
         background:${isRec?'#F3EAFB':'var(--bg3)'};color:${isRec?'#4A0C7C':'var(--text2)'};
         border-color:${isRec?'#9B59D4':'var(--border2)'}">
-        ${isRec?'<i class="ti ti-math-function" style="font-size:9px"></i> ':''}${FL[f]||f}
+        ${isRec?'<i class="ti ti-external-link" style="font-size:9px"></i> ':''}${FL[f]||f}
       </span>`;
     }).join('');
     formulasUsedEl.innerHTML = `
@@ -169,17 +170,12 @@ function refreshPostopErrPreview() {
     }
 
     // Fila por fórmula — muestra nombre + potencia calculada + Rx predicha + error
-    const VF = { Kane:0.640, Barrett:0.720, SRKT:0.700, HofferQ:0.700,
-                 Holladay1:0.700, Holladay2:0.700, Haigis:0.700, EVO:0.700, PearlDGS:0.700 };
-    const FNS = { Kane:calcKane, Barrett:calcBarrett, SRKT:calcSRKT,
-                  HofferQ:calcHofferQ, Holladay1:calcHolladay1, Haigis:calcHaigis,
-                  EVO:calcEVO, PearlDGS:calcPearlDGS, Holladay2:calcHolladay2 };
-    const isRec = f => f === 'Kane' || f === 'Kane_KC' || f === 'Kane_Toric';
+    const isRec = () => false;
 
     Object.entries(errors).forEach(([k, err]) => {
-      const emme    = FNS[k] ? FNS[k](data) : null;
-      const P_impl  = emme != null ? Math.round(emme * 2) / 2 : null;
-      const rx_pred = emme != null ? (emme - P_impl) * (VF[k] || 0.72) + (data.T || 0) : null;
+      const p       = predictionFor(k, data);
+      const P_impl  = p ? p.P_impl : null;
+      const rx_pred = p ? p.rx_pred : null;
       const sign    = err >= 0 ? '+' : '';
       const absErr  = Math.abs(err);
       const errColor = absErr <= 0.25 ? '#27500A' : absErr <= 0.50 ? '#633806' : '#993C1D';
@@ -258,70 +254,53 @@ async function savePostop() {
   renderHistory();
 }
 
-/* ── OCR con IA (Claude Vision) ── */
+/* ── Lectura de la foto del autorrefractómetro (vía /api/refraccion) ── */
 async function handlePhotoUpload(event) {
   const file = event.target.files[0];
+  event.target.value = '';
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const base64 = e.target.result.split(',')[1];
-    const img = document.getElementById('photoImg');
-    img.src = e.target.result;
-    document.getElementById('photoPreview').style.display = 'block';
-    const status = document.getElementById('ocrStatus');
-    status.innerHTML = '<div class="spinner"></div> Analizando imagen con IA...';
+  const status = document.getElementById('ocrStatus');
+  const msg = (color, html) => { status.innerHTML = `<span style="color:${color}">${html}</span>`; };
 
-    try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 400,
-          messages: [{
-            role: 'user',
-            content: [
-              { type: 'image', source: { type: 'base64', media_type: file.type || 'image/jpeg', data: base64 } },
-              { type: 'text', text: `Esta imagen es de un autorrefractómetro o refractómetro computarizado. Extraé los datos de refracción que aparecen.
-Respondé SOLO con un JSON válido, sin texto adicional, sin backticks, con esta estructura exacta:
-{"OD":{"sph":null,"cyl":null,"axis":null},"OI":{"sph":null,"cyl":null,"axis":null}}
-Usá null si el dato no está visible. Los valores de sph y cyl son en dioptrías (número decimal), axis en grados (entero 1-180).
-Si aparece solo un ojo, ponés null en el otro. Respetá el signo (positivo o negativo) tal como aparece en la imagen.` }
-            ]
-          }]
-        })
-      });
-      const data = await resp.json();
-      const raw = data.content?.[0]?.text || '';
-      let parsed;
-      try { parsed = JSON.parse(raw.replace(/```json|```/g,'')); } catch { parsed = null; }
+  let img;
+  try { img = await asstResizeImage(file); }
+  catch { msg('#993C1D', 'No se pudo abrir la imagen. Ingresá los datos manualmente.'); return; }
+  document.getElementById('photoImg').src = img.preview;
+  document.getElementById('photoPreview').style.display = 'block';
+  status.innerHTML = '<div class="spinner"></div> Analizando imagen con IA...';
 
-      if (!parsed) { status.innerHTML = '<span style="color:#993C1D">No se pudo leer la imagen. Ingresá los datos manualmente.</span>'; return; }
+  let out;
+  try {
+    const { data: { session } } = await supa.auth.getSession();
+    const resp = await fetch('/api/refraccion', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+      body: JSON.stringify({ file: { media_type: img.media_type, data: img.data } }),
+    });
+    out = await resp.json().catch(() => ({ error: `Error ${resp.status}` }));
+  } catch {
+    msg('#993C1D', 'Error de conexión con IA. Ingresá los datos manualmente.'); return;
+  }
+  if (out.error || !out.refraccion) { msg('#993C1D', `${escapeHTML(out.error || 'No se pudo leer la imagen')}. Ingresá los datos manualmente.`); return; }
 
-      // Llenar campos con los datos extraídos
-      let filled = 0;
-      ['OD','OI'].forEach(eye => {
-        const src = eye === 'OD' ? parsed.OD : parsed.OI;
-        if (!src) return;
-        const h = _histCache.find(x => x.id === _postopCalcId);
-        const hasEye = eye === 'OD' ? h?.datos_od?.AL : h?.datos_oi?.AL;
-        if (!hasEye) return;
-        const sv = (id, v) => { if (v != null && !isNaN(v)) { document.getElementById(id).value = v; filled++; } };
-        sv(`po_${eye}_sph`,  src.sph);
-        sv(`po_${eye}_cyl`,  src.cyl);
-        sv(`po_${eye}_axis`, src.axis);
-      });
-
-      if (filled > 0) {
-        status.innerHTML = `<span style="color:#27500A"><i class="ti ti-check" style="font-size:12px"></i> ${filled} campos completados. Verificá los valores antes de guardar.</span>`;
-        refreshPostopErrPreview();
-      } else {
-        status.innerHTML = '<span style="color:#633806">IA no encontró datos legibles. Ingresá manualmente.</span>';
-      }
-    } catch (err) {
-      status.innerHTML = '<span style="color:#993C1D">Error de conexión con IA. Ingresá los datos manualmente.</span>';
-    }
-  };
-  reader.readAsDataURL(file);
+  const h = _histCache.find(x => x.id === _postopCalcId);
+  let filled = 0;
+  ['OD', 'OI'].forEach(eye => {
+    const src = out.refraccion[eye];
+    const hasEye = eye === 'OD' ? h?.datos_od?.AL : h?.datos_oi?.AL;
+    if (!src || !hasEye) return;
+    const sv = (id, v) => { if (v != null && !isNaN(v)) { document.getElementById(id).value = v; filled++; } };
+    sv(`po_${eye}_sph`, src.sph);
+    sv(`po_${eye}_cyl`, src.cyl);
+    sv(`po_${eye}_axis`, src.axis);
+  });
+  const dudas = (out.refraccion.dudas || []).map(escapeHTML).join('; ');
+  if (filled > 0) {
+    msg('#27500A', `<i class="ti ti-check" style="font-size:12px"></i> ${filled} campos completados. Verificá los valores antes de guardar.` +
+      (dudas ? `<br><span style="color:#633806">Verificar: ${dudas}</span>` : ''));
+    refreshPostopErrPreview();
+  } else {
+    msg('#633806', `IA no encontró datos legibles${dudas ? ` (${dudas})` : ''}. Ingresá manualmente.`);
+  }
 }
 

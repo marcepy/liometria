@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LIOmetría — Calculador de LIO para Oftalmólogos</title>
-<meta name="description" content="Calculador de LIO para oftalmólogos de Paraguay. Módulos: Estándar, Tórico, Post-LASIK/PRK, Queratocono, Queratotomía Radiada. Kane 2020, Barrett, EVO 2.0 y más.">
+<meta name="description" content="Calculador de LIO para oftalmólogos de Paraguay. Módulos: Estándar, Tórico, Post-LASIK/PRK, Queratocono, Queratotomía Radiada. Fórmulas publicadas SRK/T, Hoffer Q, Holladay 1, Haigis y enlaces a Kane, Barrett y EVO oficiales.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/tabler-icons.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -132,7 +132,7 @@
       </div>
 
       <p style="text-align:center; font-size:11px; color:var(--text3); margin-top:.75rem;">
-        Para oftalmólogos de Paraguay · Feedback: liometria@gmail.com · v2.2
+        Para oftalmólogos de Paraguay · Feedback: liometria@gmail.com · v2.3
       </p>
     </div>
   </div>
@@ -241,7 +241,7 @@
             <div class="field"><label>Objetivo Rx <span class="u">D</span></label><input type="number" step=".25" id="OD_T" placeholder="0.00" min="-3" max=".5"></div>
           </div>
           <div style="margin-top:8px;">
-            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(Kane)</span></label>
+            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(para Kane online)</span></label>
               <select id="OD_Sex"><option value="M">Masculino</option><option value="F">Femenino</option></select>
             </div>
           </div>
@@ -307,7 +307,7 @@
             <div class="field"><label>Objetivo Rx <span class="u">D</span></label><input type="number" step=".25" id="OI_T" placeholder="0.00" min="-3" max=".5"></div>
           </div>
           <div style="margin-top:8px;">
-            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(Kane)</span></label>
+            <div class="field" style="max-width:200px;"><label>Sexo del paciente <span class="u">(para Kane online)</span></label>
               <select id="OI_Sex"><option value="M">Masculino</option><option value="F">Femenino</option></select>
             </div>
           </div>
@@ -404,7 +404,7 @@
           <div class="field"><label>K preop. curva <span class="u">D</span></label><input type="number" step=".01" id="preK2" placeholder="44.25"></div>
         </div>
         <div class="divider"></div>
-        <p style="font-size:11px; color:var(--text2); line-height:1.5;"><i class="ti ti-info-circle" style="font-size:12px; vertical-align:-1px"></i> La K medida post-refractiva subestima la potencia corneal real, causando hipercorrección si no se ajusta. Fórmulas recomendadas: Barrett True-K, Haigis-L, Shammas. Objetivo sugerido: -0.25 a -0.50D.</p>
+        <p style="font-size:11px; color:var(--text2); line-height:1.5;"><i class="ti ti-info-circle" style="font-size:12px; vertical-align:-1px"></i> Tras láser miópico la K medida sobreestima la potencia corneal real y, sin corrección, produce sorpresa hipermetrópica. Haigis-L y Shammas-PL están validadas solo para láser miópico. Comparar con Barrett True-K y la calculadora ASCRS. Objetivo sugerido: -0.25 a -0.50D.</p>
       </div>
 
       <!-- QUERATOCONO -->
@@ -592,6 +592,35 @@
       <div class="card">
         <div class="card-title"><i class="ti ti-user-circle"></i> Mi perfil médico</div>
         <div id="profContent"></div>
+      </div>
+    </div>
+
+    <!-- ===== ASISTENTE ===== -->
+    <button id="asstFab" class="asst-fab" onclick="toggleAssistant()" title="Asistente LIOmetría">
+      <svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z"/></svg> Asistente
+    </button>
+    <div id="asstPanel" class="asst-panel hidden" role="dialog" aria-label="Asistente LIOmetría">
+      <div class="asst-head">
+        <span class="asst-title"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z"/></svg> Asistente LIOmetría <span class="badge" style="font-size:9px;">beta</span></span>
+        <span class="asst-head-btns">
+          <button id="asstSpeakBtn" class="asst-icon" onclick="asstToggleSpeak()" title="Leer respuestas en voz alta" aria-label="Leer respuestas en voz alta"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+          <button class="asst-icon" onclick="asstReset()" title="Nueva conversación" aria-label="Nueva conversación"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <button class="asst-icon" onclick="toggleAssistant(false)" title="Cerrar" aria-label="Cerrar"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </span>
+      </div>
+      <div id="asstMsgs" class="asst-msgs"></div>
+      <div class="asst-privacy"><i class="ti ti-lock"></i> Texto e imágenes se envían a un servicio de IA externo (Anthropic) para leerlos. No incluyas nombre ni documento del paciente. Las potencias las calcula LIOmetría; verificá siempre los datos cargados.</div>
+      <div id="asstAttach" class="asst-attach"></div>
+      <div class="asst-tools">
+        <label class="asst-tool" title="Sacar una foto del biómetro con la cámara"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Cámara</span>
+          <input type="file" accept="image/*" capture="environment" hidden onchange="asstAttach(event)"></label>
+        <label class="asst-tool" title="Elegir fotos de la galería o un PDF"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/></svg><span>Galería / PDF</span>
+          <input type="file" accept="image/*,application/pdf" multiple hidden onchange="asstAttach(event)"></label>
+        <button id="asstMicBtn" class="asst-tool" onclick="asstToggleMic()" title="Dictar con el micrófono"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="asstMicLbl">Dictar</span></button>
+      </div>
+      <div class="asst-input">
+        <textarea id="asstInput" rows="1" placeholder="Escribí o dictá la biometría…" onkeydown="asstKey(event)"></textarea>
+        <button class="asst-send" onclick="asstSend()" title="Enviar" aria-label="Enviar"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
       </div>
     </div>
 
@@ -877,7 +906,7 @@
   <!-- PRINT AREA -->
   <div id="printArea"></div>
 
-  <footer>LIOmetría v2.2 · Para uso exclusivo de oftalmólogos · Los resultados son orientativos. La responsabilidad clínica es del médico tratante.</footer>
+  <footer>LIOmetría v2.3 · Para uso exclusivo de oftalmólogos · Los resultados son orientativos. La responsabilidad clínica es del médico tratante.</footer>
 </div>
 
 <!-- Módulos JS — orden de carga obligatorio (scope global compartido) -->
@@ -885,7 +914,7 @@
 <script src="js/config.js"></script>        <!-- Supabase + estado + constantes -->
 <script src="js/auth.js"></script>          <!-- Login, registro, logout, sesión -->
 <script src="js/ui.js"></script>            <!-- Helpers base (gv, gn, showTab, setMod…) -->
-<script src="js/formulas.js"></script>      <!-- Óptica + fórmulas (Kane, Barrett, EVO…) -->
+<script src="js/formulas.js"></script>      <!-- Fórmulas publicadas (SRK/T, Hoffer Q, Holladay 1, Haigis…) -->
 <script src="js/calcular.js"></script>      <!-- Orquestación calcAll + rendering resultados -->
 <script src="js/historial.js"></script>     <!-- CRUD historial (Supabase) -->
 <script src="js/perfil.js"></script>        <!-- Perfil médico + cambio de contraseña -->
@@ -896,6 +925,7 @@
 <script src="js/postop.js"></script>        <!-- Seguimiento postoperatorio + error de predicción -->
 <script src="js/resultados.js"></script>    <!-- renderResults + exportación CSV PEARL-DGS -->
 <script src="js/simulacion.js"></script>    <!-- Simulación con población sintética -->
+<script src="js/asistente.js"></script>     <!-- Asistente: dictado, imágenes, preguntas -->
 <script src="js/main.js"></script>          <!-- Init: setMod, initIOLSelector, initSession -->
 </body>
 </html>
