@@ -188,18 +188,35 @@ function asstToggleSpeak() {
   if (!asst.speak && 'speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-/* ── Dictado (Web Speech API) ── */
-function asstToggleMic() {
+/* ── Dictado (Web Speech API) ──
+   El navegador pide permiso de micrófono la primera vez que se toca "Dictar".
+   Funciona en Chrome, Edge y Safari (incluido iPhone); no en Firefox. */
+const ASST_MIC_ERRORS = {
+  'not-allowed': 'El micrófono está bloqueado para LIOmetría. Tocá el candado junto a la dirección del sitio → Micrófono → Permitir, y volvé a tocar «Dictar».',
+  'service-not-allowed': 'El dictado está desactivado en este navegador o dispositivo. En iPhone: Ajustes → General → Teclado → Activar dictado.',
+  'audio-capture': 'No se encontró un micrófono. Revisá que esté conectado y que otra app no lo esté usando.',
+  'network': 'El dictado necesita conexión a internet. Revisá la conexión y probá de nuevo.',
+};
+
+function asstSetMicState(recording) {
+  document.getElementById('asstMicBtn')?.classList.toggle('rec', recording);
+  const lbl = document.getElementById('asstMicLbl');
+  if (lbl) lbl.textContent = recording ? 'Escuchando… tocá para terminar' : 'Dictar';
+}
+
+function asstToggleMic(lang = 'es-PY') {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { notify('Este navegador no permite dictado. Usá Chrome, Edge o Safari.', 'error'); return; }
+  if (!SR) {
+    asstAddMsg('assistant', 'Este navegador no permite dictado. Usá Chrome, Edge o Safari; mientras tanto podés escribir o usar el micrófono del teclado del celular.');
+    return;
+  }
   if (asst.recog) { asst.recog.stop(); return; }
   const r = new SR();
-  r.lang = 'es-PY';
+  r.lang = lang;
   r.interimResults = true;
   r.continuous = false;
   const input = document.getElementById('asstInput');
-  const btn = document.getElementById('asstMicBtn');
-  let finalText = '';
+  let finalText = '', retried = false;
   r.onresult = e => {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -208,13 +225,20 @@ function asstToggleMic() {
     }
     input.value = (finalText + interim).trim();
   };
-  r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') notify('Dictado: ' + e.error, 'error'); };
+  r.onerror = e => {
+    if (e.error === 'language-not-supported' && lang !== 'es-ES') { retried = true; return; }
+    if (e.error === 'no-speech') { notify('No escuché nada. Tocá «Dictar» y hablá cerca del micrófono.', 'error'); return; }
+    if (e.error === 'aborted') return;
+    asstAddMsg('assistant', ASST_MIC_ERRORS[e.error] || `No se pudo dictar (${e.error}). Probá de nuevo o escribí.`);
+  };
   r.onend = () => {
-    asst.recog = null; btn.classList.remove('rec');
+    asst.recog = null; asstSetMicState(false);
+    if (retried) { asstToggleMic('es-ES'); return; }   // el navegador no tiene es-PY
     if (finalText.trim()) asstSend();
   };
-  asst.recog = r; btn.classList.add('rec');
-  r.start();
+  asst.recog = r; asstSetMicState(true);
+  try { r.start(); }
+  catch { asst.recog = null; asstSetMicState(false); notify('No se pudo iniciar el dictado.', 'error'); }
 }
 
 /* ── Adjuntos: imágenes (redimensionadas) y PDF ── */

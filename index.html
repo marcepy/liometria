@@ -597,26 +597,30 @@
 
     <!-- ===== ASISTENTE ===== -->
     <button id="asstFab" class="asst-fab" onclick="toggleAssistant()" title="Asistente LIOmetría">
-      <i class="ti ti-message-chatbot"></i> Asistente
+      <svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z"/></svg> Asistente
     </button>
     <div id="asstPanel" class="asst-panel hidden" role="dialog" aria-label="Asistente LIOmetría">
       <div class="asst-head">
-        <span><i class="ti ti-message-chatbot"></i> Asistente LIOmetría <span class="badge" style="font-size:9px;">beta</span></span>
-        <span>
-          <button id="asstSpeakBtn" class="asst-icon" onclick="asstToggleSpeak()" title="Leer respuestas en voz alta"><i class="ti ti-volume"></i></button>
-          <button class="asst-icon" onclick="asstReset()" title="Nueva conversación"><i class="ti ti-refresh"></i></button>
-          <button class="asst-icon" onclick="toggleAssistant(false)" title="Cerrar"><i class="ti ti-x"></i></button>
+        <span class="asst-title"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.3z"/></svg> Asistente LIOmetría <span class="badge" style="font-size:9px;">beta</span></span>
+        <span class="asst-head-btns">
+          <button id="asstSpeakBtn" class="asst-icon" onclick="asstToggleSpeak()" title="Leer respuestas en voz alta" aria-label="Leer respuestas en voz alta"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+          <button class="asst-icon" onclick="asstReset()" title="Nueva conversación" aria-label="Nueva conversación"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <button class="asst-icon" onclick="toggleAssistant(false)" title="Cerrar" aria-label="Cerrar"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </span>
       </div>
       <div id="asstMsgs" class="asst-msgs"></div>
       <div class="asst-privacy"><i class="ti ti-lock"></i> Texto e imágenes se envían a un servicio de IA externo (Anthropic) para leerlos. No incluyas nombre ni documento del paciente. Las potencias las calcula LIOmetría; verificá siempre los datos cargados.</div>
       <div id="asstAttach" class="asst-attach"></div>
-      <div class="asst-input">
-        <label class="asst-icon" title="Adjuntar foto o PDF del biómetro"><i class="ti ti-photo-plus"></i>
+      <div class="asst-tools">
+        <label class="asst-tool" title="Sacar una foto del biómetro con la cámara"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Cámara</span>
+          <input type="file" accept="image/*" capture="environment" hidden onchange="asstAttach(event)"></label>
+        <label class="asst-tool" title="Elegir fotos de la galería o un PDF"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/></svg><span>Galería / PDF</span>
           <input type="file" accept="image/*,application/pdf" multiple hidden onchange="asstAttach(event)"></label>
-        <textarea id="asstInput" rows="1" placeholder="Dictá o escribí: «ojo derecho, AL 23.45, K1 43.2…»" onkeydown="asstKey(event)"></textarea>
-        <button id="asstMicBtn" class="asst-icon" onclick="asstToggleMic()" title="Dictar"><i class="ti ti-microphone"></i></button>
-        <button class="asst-icon asst-send" onclick="asstSend()" title="Enviar"><i class="ti ti-send"></i></button>
+        <button id="asstMicBtn" class="asst-tool" onclick="asstToggleMic()" title="Dictar con el micrófono"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="asstMicLbl">Dictar</span></button>
+      </div>
+      <div class="asst-input">
+        <textarea id="asstInput" rows="1" placeholder="Escribí o dictá la biometría…" onkeydown="asstKey(event)"></textarea>
+        <button class="asst-send" onclick="asstSend()" title="Enviar" aria-label="Enviar"><svg class="asst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
       </div>
     </div>
 
